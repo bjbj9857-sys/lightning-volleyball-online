@@ -136,19 +136,46 @@
   .speedbtn[aria-pressed="true"]{background:var(--blue);color:#fff}
   .hidden{display:none !important}
 
-  /* 터치 조작 */
-  .touch{display:none;justify-content:space-between;gap:10px;margin-top:12px}
-  .touch .cluster{display:flex;gap:8px;align-items:flex-end}
+  /* 터치 조작: 게임 화면 바로 아래, 왼쪽 원형 방향패드 + 오른쪽 세게치기 */
+  .touch{display:none;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding:0 4px}
+  .dpad{
+    position:relative;flex:0 0 auto;width:min(176px,48vw);aspect-ratio:1;border-radius:50%;
+    background:radial-gradient(circle at 50% 42%,var(--panel) 0%,var(--panel2) 72%);
+    border:2.5px solid var(--line);
+    box-shadow:inset 0 3px 10px rgba(10,70,120,.14),0 6px 16px rgba(10,70,120,.12);
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  }
+  .dpad::after{ /* 가운데 허브 */
+    content:"";position:absolute;left:50%;top:50%;width:27%;height:27%;
+    transform:translate(-50%,-50%);border-radius:50%;
+    background:var(--panel2);border:2px solid var(--line);
+    box-shadow:inset 0 2px 6px rgba(10,70,120,.16);
+  }
+  .dpad .arrow{
+    position:absolute;width:36%;height:36%;border-radius:50%;z-index:1;
+    display:grid;place-items:center;font-size:clamp(18px,5.4vw,24px);font-weight:900;line-height:1;
+    color:var(--blue-d);background:var(--panel);border:2px solid var(--line);
+    box-shadow:0 3px 8px rgba(10,70,120,.14);pointer-events:none;
+    transition:background .05s ease,color .05s ease,border-color .05s ease;
+  }
+  .dpad .arrow.up{top:3.5%;left:50%;transform:translateX(-50%)}
+  .dpad .arrow.down{bottom:3.5%;left:50%;transform:translateX(-50%)}
+  .dpad .arrow.left{left:3.5%;top:50%;transform:translateY(-50%)}
+  .dpad .arrow.right{right:3.5%;top:50%;transform:translateY(-50%)}
+  .dpad .arrow.active{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 2px 10px rgba(14,127,214,.45)}
   .tbtn{
-    width:60px;height:60px;border-radius:16px;border:2px solid var(--line);
-    background:var(--panel2);font-size:22px;font-weight:900;touch-action:none;
+    border:2px solid var(--line);background:var(--panel2);font-weight:900;touch-action:none;
     user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
   }
-  .tbtn.hit{width:76px;height:76px;border-radius:50%;background:var(--yellow);color:#5c4300;border-color:#e8b800;font-size:15px;line-height:1.15}
-  .tbtn.down{width:52px;height:52px;font-size:18px}
-  .tbtn.pressed{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .tbtn.hit{
+    flex:0 0 auto;width:min(98px,27vw);height:min(98px,27vw);border-radius:50%;
+    background:var(--yellow);color:#5c4300;border:3px solid #e8b800;
+    font-size:clamp(15px,4.6vw,18px);line-height:1.2;
+    box-shadow:0 6px 16px rgba(10,70,120,.18);
+  }
   .tbtn.hit.pressed{background:var(--coral);color:#fff;border-color:var(--coral)}
-  @media (pointer:coarse){ .touch{display:flex} }
+  @media (pointer:coarse),(max-width:640px){ .touch{display:flex} }
+  @media (prefers-reduced-motion:reduce){ .dpad .arrow{transition:none} }
   .keys{margin-top:12px;color:var(--muted);font-size:13px;line-height:1.65}
   .keys kbd{
     background:var(--panel2);border:1.5px solid var(--line);border-bottom-width:3px;
@@ -254,6 +281,15 @@
             <p class="startsub" id="startSub">초대 링크를 보내세요. 친구가 들어오면 게임시작 버튼이 켜져요.</p>
           </div>
         </div>
+        <div class="touch" aria-label="터치 조작">
+          <div class="dpad" id="dpad" role="group" aria-label="원형 방향패드: 위아래양옆, 대각선 방향으로 누르면 대각선 입력">
+            <span class="arrow up" data-dir="up" aria-hidden="true">▲</span>
+            <span class="arrow left" data-dir="left" aria-hidden="true">◀</span>
+            <span class="arrow right" data-dir="right" aria-hidden="true">▶</span>
+            <span class="arrow down" data-dir="down" aria-hidden="true">▼</span>
+          </div>
+          <button class="tbtn hit" type="button" data-touch="hit" aria-label="세게치기 (스파이크·다이빙)">세게<br>치기</button>
+        </div>
         <div class="statusrow">
           <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">로비 연결 중…</span></span>
           <span class="pill" id="targetPill">15점 먼저 내면 승리</span>
@@ -264,19 +300,8 @@
           <button class="btn ghost small" id="soundBtn" type="button" aria-pressed="true">소리 켜짐</button>
         </div>
 
-        <div class="touch" aria-label="터치 조작">
-          <div class="cluster">
-            <button class="tbtn" type="button" data-touch="left" aria-label="왼쪽 이동">◀</button>
-            <button class="tbtn" type="button" data-touch="right" aria-label="오른쪽 이동">▶</button>
-          </div>
-          <div class="cluster">
-            <button class="tbtn down" type="button" data-touch="down" aria-label="아래 방향 (찍기 각도)">▼</button>
-            <button class="tbtn" type="button" data-touch="up" aria-label="점프">▲</button>
-            <button class="tbtn hit" type="button" data-touch="hit" aria-label="세게치기 (스파이크·다이빙)">세게<br>치기</button>
-          </div>
-        </div>
-
         <p class="keys" id="keysHelp">
+          <b>모바일</b> · 게임 바로 아래 <b>원형 방향패드</b>의 위·아래·양옆을 누르세요. 대각선 방향으로 누르거나 밀면 대각선 입력이 되고, 반대쪽 <b>세게치기</b> 버튼과 함께 누르면 그 각도로 쳐져요.<br>
           <b>조작</b> · 이동 <kbd>←</kbd><kbd>→</kbd> 또는 <kbd>D</kbd><kbd>G</kbd> · 점프 <kbd>↑</kbd> 또는 <kbd>R</kbd> ·
           아래 <kbd>↓</kbd> 또는 <kbd>V</kbd> · 세게치기 <kbd>Space</kbd> (혼자 하기·온라인 대전 모두 각자 자기 PC에서) 또는 <kbd>Enter</kbd>·<kbd>Z</kbd><br>
           공은 몸에 닿으면 자동으로 튕겨요. <b>몸이든 머리든 어디에 닿아 있어도 방향키+스페이스바를 누르면 그 각도로 세게 쳐지고, ↑+스페이스바를 누른 채 공이 닿아도 위로 쳐져요.</b> <b>대각선 방향키(↑+←/→, ↓+←/→)를 누른 채 스페이스바를 누르면</b> 그 각도로 세게 쳐져요.
@@ -427,6 +452,7 @@ function resetMatch(target){
 /* ================= 입력 ================= */
 var keys={};
 var touch={left:false,right:false,up:false,down:false,hit:false};
+var dpadPointers={}; /* 원형 방향패드를 누르고 있는 손가락별 방향 {x,y} */
 /* 세게치기는 누른 순간 한 번만 입력돼요(원본 방식). 틱 사이에 눌렀다 떼도
    놓치지 않도록 눌림을 래치해 다음 틱에 전달합니다. */
 var edgeLatch={left:false,arrow:false,touch:false};
@@ -550,7 +576,7 @@ document.addEventListener("click",function(e){
   if(b)b.blur();
 });
 window.addEventListener("blur",function(){
-  keys={};for(var k in touch)touch[k]=false;
+  keys={};for(var k in touch)touch[k]=false;dpadPointers={};
   for(var s in aimHistory){aimHistory[s].x=0;aimHistory[s].y=0;aimHistory[s].at=0;aimHistory[s].curX=0;aimHistory[s].curY=0}
   clearEdgeLatches();syncTouchBtns();inputChanged();
 });
@@ -610,8 +636,10 @@ function localTickInputs(){
   return[left,right];
 }
 var touchBtns=document.querySelectorAll("[data-touch]");
+var dpadArrows=document.querySelectorAll("[data-dir]");
 function syncTouchBtns(){
   touchBtns.forEach(function(b){b.classList.toggle("pressed",!!touch[b.getAttribute("data-touch")])});
+  dpadArrows.forEach(function(a){a.classList.toggle("active",!!touch[a.getAttribute("data-dir")])});
 }
 touchBtns.forEach(function(b){
   var name=b.getAttribute("data-touch");
@@ -636,6 +664,57 @@ touchBtns.forEach(function(b){
   b.addEventListener("pointerleave",off);
   b.addEventListener("contextmenu",function(e){e.preventDefault()});
 });
+/* 원형 방향패드: 위·아래·양옆 화살표가 원 안에 들어 있고, 누른 위치의
+   각도로 방향을 정해요. 대각선 방향으로 누르거나 밀면 한 손가락으로도
+   대각선(위+옆, 아래+옆) 입력이 되고, 두 손가락으로 눌러도 합쳐져요.
+   가운데 근처는 방향 없음이라 엄지를 올려 둔 채로는 움직이지 않아요. */
+(function(){
+  var pad=$("dpad");
+  if(!pad)return;
+  var SECTORS=[ /* 오른쪽부터 시계 방향 45도씩: → ↘ ↓ ↙ ← ↖ ↑ ↗ */
+    {x:1,y:0},{x:1,y:1},{x:0,y:1},{x:-1,y:1},
+    {x:-1,y:0},{x:-1,y:-1},{x:0,y:-1},{x:1,y:-1}
+  ];
+  function dirAt(e){
+    var r=pad.getBoundingClientRect();
+    var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+    if(Math.hypot(dx,dy)<r.width*0.14)return{x:0,y:0};
+    var idx=Math.round(Math.atan2(dy,dx)/(Math.PI/4));
+    return SECTORS[((idx%8)+8)%8];
+  }
+  function apply(){
+    var left=false,right=false,up=false,down=false;
+    for(var id in dpadPointers){
+      var d=dpadPointers[id];
+      if(d.x<0)left=true;else if(d.x>0)right=true;
+      if(d.y<0)up=true;else if(d.y>0)down=true;
+    }
+    if(touch.left===left&&touch.right===right&&touch.up===up&&touch.down===down)return;
+    touch.left=left;touch.right=right;touch.up=up;touch.down=down;
+    updateAimHistory();syncTouchBtns();inputChanged();
+  }
+  pad.addEventListener("pointerdown",function(e){
+    e.preventDefault();
+    try{pad.setPointerCapture(e.pointerId)}catch(err){}
+    dpadPointers[e.pointerId]=dirAt(e);
+    apply();ensureAudio();
+  });
+  pad.addEventListener("pointermove",function(e){
+    if(!(e.pointerId in dpadPointers))return;
+    e.preventDefault();
+    dpadPointers[e.pointerId]=dirAt(e);
+    apply();
+  });
+  function release(e){
+    if(!(e.pointerId in dpadPointers))return;
+    e.preventDefault();
+    delete dpadPointers[e.pointerId];
+    apply();
+  }
+  pad.addEventListener("pointerup",release);
+  pad.addEventListener("pointercancel",release);
+  pad.addEventListener("contextmenu",function(e){e.preventDefault()});
+})();
 
 /* ================= 물리 (원본과 같은 순서·수치) =================
    한 틱(25fps) 순서: 공 이동 → 선수 이동 → 공-선수 충돌.
