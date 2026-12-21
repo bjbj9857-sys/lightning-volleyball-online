@@ -363,7 +363,7 @@
     </main>
 
     <aside class="card" aria-label="로비">
-      <h2>로비<span class="verbadge" id="versionBadge">연결 v23 · 끊김 개선</span></h2>
+      <h2>로비<span class="verbadge" id="versionBadge">연결 v24 · 게스트 렉 개선</span></h2>
       <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 <b>내 방으로 바로 입장되는 초대 링크</b>가 생기고, 친구는 링크만 열면 돼요. 온라인 대전에서는 각자 자기 PC에서 <b>방향키 + 스페이스바(세게치기)</b>로 조작해요.</p>
 
       <button class="btn yellow wide" id="soloBtn" type="button">혼자 하기 · AI와 대전</button>
@@ -446,14 +446,15 @@ var W=432,H=304,NET_X=216,NET_TOP=176,NET_BOT=192,NET_HALF=25;
 var GROUND_Y=244,BALL_GROUND_Y=252,BALL_R=20;
 var BOUNDS=[[32,184],[248,400]];
 var TICK_MS=40; /* 원본 25fps */
-/* 온라인 상태 전송: 매 틱(40ms) 전체 상태를 보내면 공개 중계 큐에
-   오래된 패킷이 쌓여 상대 화면이 멈췄다 뛰어요. 평소에는 약 80ms마다
-   압축 상태만 보내고, 득점·히트·점프 같은 변화만 조금 더 빨리 보내요. */
-var STATE_SEND_MS=70,STATE_EVENT_MIN_MS=30;
+/* 온라인 상태 전송(v24): 예전 70ms 간격은 틱(40ms) 정렬 때문에 실제로는
+   80ms(12.5Hz)마다 나가서, 중계 패킷 하나만 늦거나 유실돼도 게스트
+   화면에 160~240ms 공백이 생겼어요. 압축 상태는 약 110바이트뿐이라
+   경기 중에는 매 틱(25Hz) 보내고, 큐가 쌓이면 오래된 상태를 버려요. */
+var STATE_SEND_MS=38,STATE_EVENT_MIN_MS=20;
 var NET_RENDER_BASE_MS=105,NET_EXTRAPOLATE_TICKS=10;
 var gameSpeed=1; /* 게임 배속: 1, 1.2 또는 1.5. 온라인 대전에서는 양쪽 화면에 같이 적용돼요 */
 var SLOT_COUNT=20, SLOT_PREFIX="beongae-baegu-lobby-v1-slot-";
-var APP_VERSION="v23"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
+var APP_VERSION="v24"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
 
 function $(id){return document.getElementById(id)}
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
@@ -1522,6 +1523,7 @@ function render(t){
 var netPrev=null,netCur=null,netCurAt=0;
 var netSnaps=[],netLastSeq=-1,netLastSnapAt=0,netLastSnapTick=0;
 var netClockTick=0,netClockAt=0,netJitterMs=0,netDelayMs=NET_RENDER_BASE_MS;
+var netRenderTick=null,netRenderAt=0; /* v24 재생 버퍼: 화면에 그리는 방장 틱 */
 var predPlayer=null,predPrev=null,predTickAt=0,predStepMs=TICK_MS;
 var predEdge=false,predAim=null,guestPredTick=0;
 function cloneRenderPlayer(p){
@@ -1531,6 +1533,7 @@ function resetNetView(){
   netPrev=null;netCur=null;netCurAt=0;netSnaps=[];
   netLastSeq=-1;netLastSnapAt=0;netLastSnapTick=0;
   netClockTick=0;netClockAt=0;netJitterMs=0;netDelayMs=NET_RENDER_BASE_MS;
+  netRenderTick=null;netRenderAt=0;
   predPlayer=null;predPrev=null;predTickAt=0;predStepMs=TICK_MS;
   predEdge=false;predAim=null;guestPredTick=0;
 }
@@ -1557,25 +1560,24 @@ function receiveNetState(state,seq,tick){
   if(netLastSnapAt&&tick>netLastSnapTick){
     var expectedMs=(tick-netLastSnapTick)*(TICK_MS/gameSpeed);
     var deviation=Math.abs((now-netLastSnapAt)-expectedMs);
-    netJitterMs=netJitterMs*.85+deviation*.15;
-    var targetDelay=clamp(95+netJitterMs*1.15,95,185);
-    netDelayMs+=(targetDelay-netDelayMs)*.12;
+    netJitterMs=netJitterMs*.8+deviation*.2;
+    /* 목표 버퍼 깊이: 지터가 작으면 최신 스냅샷보다 약 1.4틱(56ms)
+       뒤를, 지터가 크면 최대 3.5틱(140ms) 뒤를 그려요. 예전 고정
+       95~185ms 지연 + 시계 추정은 중계 지연이 크면 화면이 실제보다
+       한참 뒤처진 채 느리게 재생되거나 버퍼가 비어 멈췄어요. */
+    var targetDelay=clamp(56+netJitterMs*.7,56,140);
+    netDelayMs+=(targetDelay-netDelayMs)*.15;
   }
-  /* 방장 틱 시계를 추정해요. 도착 간격이 흔들려도 시계가 갑자기
-     뛰지 않게 오차의 일부만 반영합니다. */
-  var targetTick=tick+1.25;
-  if(!netClockAt){
-    netClockTick=targetTick;netClockAt=now;
-  }else{
-    var predicted=netClockTick+(now-netClockAt)/(TICK_MS/gameSpeed);
-    var err=targetTick-predicted;
-    if(Math.abs(err)>8){netClockTick=targetTick;netClockAt=now}
-    else{netClockTick=predicted+clamp(err*.22,-.45,.45);netClockAt=now}
+  netClockTick=tick;netClockAt=now;
+  if(state.phase!==prevPhase&&
+     (state.phase==="prestart"||state.phase==="start"||state.phase==="ready")){
+    /* 랠리가 새로 시작되면 지난 랠리의 재생 지연을 끌고 가지 않아요 */
+    netRenderTick=tick-netDelayMs/(TICK_MS/gameSpeed);netRenderAt=now;
   }
   netPrev=netCur;netCur=state;netCurAt=now;
   netLastSnapAt=now;netLastSnapTick=tick;
   netSnaps.push({seq:seq,tick:tick,at:now,state:state});
-  while(netSnaps.length>24||(netSnaps.length>2&&netSnaps[0].tick<tick-40))netSnaps.shift();
+  while(netSnaps.length>48||(netSnaps.length>2&&netSnaps[0].tick<tick-80))netSnaps.shift();
   var auth=state.players[1];
   if(!predPlayer||state.phase!==prevPhase&&
      (state.phase==="prestart"||state.phase==="start"||state.phase==="ready"||state.phase==="end")){
@@ -1583,13 +1585,15 @@ function receiveNetState(state,seq,tick){
   }else if(auth&&predPlayer){
     var dx=auth.x-predPlayer.x,dy=auth.y-predPlayer.y;
     var dist=Math.hypot(dx,dy);
-    if(dist>64||auth.state===5||auth.state===6){
+    /* 방장 상태는 중계 지연만큼 옛 위치예요. 달리는 중에는 그만큼
+       예측 위치와 벌어지는 게 정상이라, 예전처럼 34px부터 끌어당기면
+       내 캐릭터가 계속 뒤로 당겨지는 고무줄 렉이 생겼어요. 크게
+       어긋날 때만 부드럽게 맞추고, 평소에는 로컬 예측을 믿어요. */
+    if(dist>84||auth.state===5||auth.state===6){
       copyAuthToPred(auth);
-    }else if(dist>34){
-      predPlayer.x+=dx*.25;predPlayer.y+=dy*.25;
+    }else if(dist>54){
+      predPlayer.x+=dx*.12;predPlayer.y+=dy*.12;
       if(auth.state!==predPlayer.state)predPlayer.vy=auth.vy;
-    }else if(dist>22){
-      predPlayer.x+=dx*.06;predPlayer.y+=dy*.06;
     }
     if(auth.state===4&&predPlayer.state!==4){
       predPlayer.state=4;predPlayer.diveDir=auth.diveDir;predPlayer.lying=3;
@@ -1600,8 +1604,30 @@ function receiveNetState(state,seq,tick){
   return true;
 }
 function estimatedHostTick(now){
-  if(!netClockAt)return netLastSnapTick;
-  return netClockTick+(now-netClockAt)/(TICK_MS/gameSpeed);
+  return netLastSnapTick;
+}
+/* 재생 틱을 실시간으로 전진시키되, 버퍼 깊이(최신 틱-재생 틱)가
+   목표보다 깊으면 살짝 빠르게, 얕으면 살짝 느리게 재생해요. 패킷이
+   몰려 오면 지연을 서서히 줄이고, 늦으면 멈추지 않고 느려져서
+   멈춤→점프 대신 부드럽게 이어져요. */
+function advanceRenderTick(now){
+  if(!netSnaps.length)return netLastSnapTick;
+  var latest=netSnaps[netSnaps.length-1].tick;
+  var target=netDelayMs/(TICK_MS/gameSpeed);
+  if(netRenderTick===null||!isFinite(netRenderTick)){
+    netRenderTick=latest-target;netRenderAt=now;return netRenderTick;
+  }
+  var dtMs=clamp(now-netRenderAt,0,100);
+  netRenderAt=now;
+  var depth=latest-netRenderTick;
+  if(depth>16){ /* 오래 멈췄다 몰려 온 경우: 영구 지연 방지 */
+    netRenderTick=latest-target;return netRenderTick;
+  }
+  var rate=clamp(1+(depth-target)*.07,.72,1.22);
+  netRenderTick+=dtMs/(TICK_MS/gameSpeed)*rate;
+  var cap=latest+NET_EXTRAPOLATE_TICKS;
+  if(netRenderTick>cap)netRenderTick=cap;
+  return netRenderTick;
 }
 function ballTrail(b){
   return[[b.x-b.vx*2,b.y-(b.vy-1)*2],[b.x-b.vx,b.y-b.vy]];
@@ -1734,7 +1760,7 @@ function predictedRenderPlayer(now){
 function viewState(){
   if(mode!=="guest"||!netCur)return G;
   var now=performance.now();
-  var renderTick=estimatedHostTick(now)-netDelayMs/(TICK_MS/gameSpeed);
+  var renderTick=advanceRenderTick(now);
   var sample=sampleNetState(renderTick);
   if(!sample)return netCur;
   var own=predictedRenderPlayer(now)||sample.players[1];
@@ -2342,7 +2368,7 @@ RelayPeer.prototype._newConn=function(remoteId,cid,metadata){
       if(this._closed)return false;
       /* 이미 큐가 쌓였으면 오래된 상태 패킷은 버려요. 뒤늦게 도착한
          옛 위치를 그리느라 입력·최신 상태까지 늦어지는 걸 막아요. */
-      if(Array.isArray(data)&&data[0]==="s"&&this.bufferedAmount()>4096)return false;
+      if(Array.isArray(data)&&data[0]==="s"&&this.bufferedAmount()>1024)return false;
       return self._publish(self._inbox(remoteId),JSON.stringify([cid,data]),false);
     },
     close:function(){
@@ -2804,7 +2830,10 @@ function publishLobbyNow(){
   lastLobbyPublishAt=Date.now();
   hostInfo=currentRoomInfo();
   peer.publishLobby(hostInfo);
-  extraRelayPeers.forEach(function(x){
+  /* 경기 중에는 추가 중계 로비 갱신을 쉬어요. 게임 패킷과 같은
+     공개 중계 큐에서 부딪히는 트래픽을 줄이기 위해서예요. */
+  var playingNow=!!guestConn&&G.phase!=="waiting"&&G.phase!=="prestart";
+  if(!playingNow)extraRelayPeers.forEach(function(x){
     if(x.id&&x.peer.publishLobby)x.peer.publishLobby(hostInfo);
   });
 }
@@ -2814,9 +2843,9 @@ function claimLobbySlot(){
     lobbyListed=true;
     var publish=function(force){
       var playing=!!guestConn&&G.phase!=="waiting"&&G.phase!=="prestart";
-      /* 경기 중 로비 갱신은 8초에 한 번이면 충분해요. 2초마다 여러
+      /* 경기 중 로비 갱신은 15초에 한 번이면 충분해요. 2초마다 여러
          중계에 방 정보를 보내면 게임 패킷과 같은 큐에서 부딪혀요. */
-      if(!force&&playing&&Date.now()-lastLobbyPublishAt<8000)return;
+      if(!force&&playing&&Date.now()-lastLobbyPublishAt<15000)return;
       publishLobbyNow();
     };
     publish(true);
@@ -3536,10 +3565,12 @@ function maybeSendState(force){
   var now=performance.now();
   var elapsed=now-lastStateSentAt;
   if(!force){
+    var inGame=G.phase==="play"||G.phase==="ready"||G.phase==="point"||G.phase==="end";
+    var sendMs=inGame?STATE_SEND_MS:160;
     if(elapsed<STATE_EVENT_MIN_MS)return false;
-    if(elapsed<STATE_SEND_MS&&!stateHasEvent())return false;
+    if(elapsed<sendMs&&!stateHasEvent())return false;
   }
-  if(connBufferedAmount(guestConn)>8192)return false;
+  if(connBufferedAmount(guestConn)>2048)return false;
   var sent;
   try{sent=guestConn.send(compactState())}catch(e){return false}
   if(sent===false)return false; /* 중계 큐가 쌓여 버린 경우: 다음 틱에 최신 상태로 다시 */
@@ -3553,7 +3584,7 @@ function resendInputIfNeeded(ack){
   if(pendingEdge&&ack>=pendingEdge.id)pendingEdge=null;
   if(!hostConn||!lastInputMsg||ack>=guestInputSeq)return;
   var now=performance.now();
-  if(now-lastInputSentAt<170)return;
+  if(now-lastInputSentAt<70)return;
   lastInputSentAt=now;
   try{hostConn.send(lastInputMsg)}catch(e){}
 }
@@ -3724,7 +3755,10 @@ function mainStep(){
   }else if(mode==="guest"){
     stepGuestPrediction(); /* 내 캐릭터는 방장 상태를 기다리지 않고 즉시 움직여요 */
     heartbeat++;
-    if(heartbeat%12===0){lastSentInput="";inputChanged()} /* 입력 heartbeat */
+    /* 입력 heartbeat를 480ms→80ms로: QoS0 중계에서 방향 전환 패킷이
+       한 번 유실되면 방장이 옛 방향으로 계속 움직여 게스트 화면이
+       크게 튀었어요. 80ms마다 현재 입력을 다시 보내 빨리 복구해요. */
+    if(heartbeat%2===0){lastSentInput="";inputChanged()}
   }else{ /* idle: 왼쪽 고릴라만 움직여 보며 조작을 익힐 수 있어요 */
     if(G.phase==="waiting")tick([myTickInput(),ZERO_INPUT]);
   }
