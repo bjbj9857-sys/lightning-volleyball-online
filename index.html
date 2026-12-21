@@ -146,22 +146,30 @@
     touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
   }
   .dpad::after{ /* 가운데 허브 */
-    content:"";position:absolute;left:50%;top:50%;width:27%;height:27%;
+    content:"";position:absolute;left:50%;top:50%;width:23%;height:23%;
     transform:translate(-50%,-50%);border-radius:50%;
     background:var(--panel2);border:2px solid var(--line);
     box-shadow:inset 0 2px 6px rgba(10,70,120,.16);
   }
   .dpad .arrow{
-    position:absolute;width:36%;height:36%;border-radius:50%;z-index:1;
-    display:grid;place-items:center;font-size:clamp(18px,5.4vw,24px);font-weight:900;line-height:1;
+    position:absolute;width:29%;height:29%;border-radius:50%;z-index:1;
+    display:grid;place-items:center;font-size:clamp(17px,5vw,22px);font-weight:900;line-height:1;
     color:var(--blue-d);background:var(--panel);border:2px solid var(--line);
     box-shadow:0 3px 8px rgba(10,70,120,.14);pointer-events:none;
     transition:background .05s ease,color .05s ease,border-color .05s ease;
   }
-  .dpad .arrow.up{top:3.5%;left:50%;transform:translateX(-50%)}
-  .dpad .arrow.down{bottom:3.5%;left:50%;transform:translateX(-50%)}
-  .dpad .arrow.left{left:3.5%;top:50%;transform:translateY(-50%)}
-  .dpad .arrow.right{right:3.5%;top:50%;transform:translateY(-50%)}
+  .dpad .arrow.up{top:2.5%;left:50%;transform:translateX(-50%)}
+  .dpad .arrow.down{bottom:2.5%;left:50%;transform:translateX(-50%)}
+  .dpad .arrow.left{left:2.5%;top:50%;transform:translateY(-50%)}
+  .dpad .arrow.right{right:2.5%;top:50%;transform:translateY(-50%)}
+  .dpad .arrow.diag{
+    width:24%;height:24%;font-size:clamp(15px,4.4vw,19px);
+    color:var(--muted);background:var(--panel2);
+  }
+  .dpad .arrow.up-left{top:9.5%;left:9.5%}
+  .dpad .arrow.up-right{top:9.5%;right:9.5%}
+  .dpad .arrow.down-left{bottom:9.5%;left:9.5%}
+  .dpad .arrow.down-right{bottom:9.5%;right:9.5%}
   .dpad .arrow.active{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 2px 10px rgba(14,127,214,.45)}
   .tbtn{
     border:2px solid var(--line);background:var(--panel2);font-weight:900;touch-action:none;
@@ -224,6 +232,17 @@
     padding:9px 11px;user-select:all;-webkit-user-select:all;
   }
 
+  /* 연결 로그 */
+  .logbox{margin-top:16px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel2);padding:12px 14px}
+  .logbox summary{cursor:pointer;font-weight:900;font-size:14.5px;min-height:28px}
+  .logbox .note{margin-top:8px}
+  .logtext{
+    margin:10px 0;max-height:190px;overflow:auto;white-space:pre-wrap;word-break:break-all;
+    background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:10px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.55;color:var(--ink);
+  }
+  .logbtns{display:flex;gap:8px;flex-wrap:wrap}
+
   /* 기술표 */
   .skills{margin-top:14px}
   .skillgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}
@@ -282,11 +301,15 @@
           </div>
         </div>
         <div class="touch" aria-label="터치 조작">
-          <div class="dpad" id="dpad" role="group" aria-label="원형 방향패드: 위아래양옆, 대각선 방향으로 누르면 대각선 입력">
+          <div class="dpad" id="dpad" role="group" aria-label="원형 8방향 패드: 위아래양옆과 위왼쪽 위오른쪽 아래왼쪽 아래오른쪽 대각선">
+            <span class="arrow diag up-left" data-dir="up-left" aria-hidden="true">↖</span>
             <span class="arrow up" data-dir="up" aria-hidden="true">▲</span>
+            <span class="arrow diag up-right" data-dir="up-right" aria-hidden="true">↗</span>
             <span class="arrow left" data-dir="left" aria-hidden="true">◀</span>
             <span class="arrow right" data-dir="right" aria-hidden="true">▶</span>
+            <span class="arrow diag down-left" data-dir="down-left" aria-hidden="true">↙</span>
             <span class="arrow down" data-dir="down" aria-hidden="true">▼</span>
+            <span class="arrow diag down-right" data-dir="down-right" aria-hidden="true">↘</span>
           </div>
           <button class="tbtn hit" type="button" data-touch="hit" aria-label="세게치기 (스파이크·다이빙)">세게<br>치기</button>
         </div>
@@ -301,7 +324,7 @@
         </div>
 
         <p class="keys" id="keysHelp">
-          <b>모바일</b> · 게임 바로 아래 <b>원형 방향패드</b>의 위·아래·양옆을 누르세요. 대각선 방향으로 누르거나 밀면 대각선 입력이 되고, 반대쪽 <b>세게치기</b> 버튼과 함께 누르면 그 각도로 쳐져요.<br>
+          <b>모바일</b> · 게임 바로 아래 <b>원형 8방향 패드</b>의 위·아래·양옆과 네 대각선(↖ ↗ ↙ ↘) 표시를 누르세요. 대각선 표시를 누르거나 그 방향으로 밀면 대각선 입력이 되고, 반대쪽 <b>세게치기</b> 버튼과 함께 누르면 그 각도로 쳐져요.<br>
           <b>조작</b> · 이동 <kbd>←</kbd><kbd>→</kbd> 또는 <kbd>D</kbd><kbd>G</kbd> · 점프 <kbd>↑</kbd> 또는 <kbd>R</kbd> ·
           아래 <kbd>↓</kbd> 또는 <kbd>V</kbd> · 세게치기 <kbd>Space</kbd> (혼자 하기·온라인 대전 모두 각자 자기 PC에서) 또는 <kbd>Enter</kbd>·<kbd>Z</kbd><br>
           공은 몸에 닿으면 자동으로 튕겨요. <b>몸이든 머리든 어디에 닿아 있어도 방향키+스페이스바를 누르면 그 각도로 세게 쳐지고, ↑+스페이스바를 누른 채 공이 닿아도 위로 쳐져요.</b> <b>대각선 방향키(↑+←/→, ↓+←/→)를 누른 채 스페이스바를 누르면</b> 그 각도로 세게 쳐져요.
@@ -343,7 +366,7 @@
       </div>
       <div class="invitebox hidden" id="inviteJoinBox" style="margin:0 0 12px">
         <b>초대받은 방이 있어요</b>
-        <p>닉네임을 입력하고 아래 버튼을 누르면 그 방으로 바로 입장해요. 가만히 있으면 잠시 뒤 자동으로 입장해요.</p>
+        <p>닉네임을 입력하고 아래 버튼을 누르면 그 방으로 바로 입장해요. 가만히 있으면 잠시 뒤 자동으로 입장해요. 직접 연결이 막히면 초대 링크에 담긴 우회 경로로 자동 재시도해요.</p>
         <button class="btn yellow wide" id="inviteJoinBtn" type="button">초대받은 방 바로 입장</button>
       </div>
       <div class="row2">
@@ -368,6 +391,7 @@
         <p>아래 링크를 친구에게 보내면, 친구는 링크를 여는 것만으로
            “<span id="inviteTitle"></span>” 방에 바로 입장해요. 로비에서 방을 찾을 필요가 없어요.</p>
         <p class="invitelink" id="inviteLinkText"></p>
+        <p class="note" id="invitePathStatus" style="margin:8px 0 10px">연결 경로를 준비하는 중이에요…</p>
         <div class="btns">
           <button class="btn yellow small" id="copyLinkBtn" type="button">초대 링크 복사</button>
           <button class="btn ghost small" id="copyInviteBtn" type="button">초대 문구+링크 복사</button>
@@ -389,6 +413,17 @@
       </p>
       <button class="btn ghost wide" id="localBtn" type="button">같은 키보드로 2인 플레이</button>
       <p class="note" id="localNote">한 화면에서 왼쪽은 <b>D·R·G·V + Z</b>, 오른쪽은 <b>방향키 + Enter</b>로 조작해요. 한 키보드를 나눠 쓰므로 이 모드에서는 스페이스바를 쓰지 않아요.</p>
+
+      <details class="logbox" id="netLogBox">
+        <summary>연결 로그 · 입장이 안 될 때 확인</summary>
+        <p class="note">방 만들기·초대 입장·직접/우회 연결 시도와 실패 이유가 시간순으로 기록돼요. 친구가 입장하지 못하면 <b>친구 화면과 방장 화면 양쪽</b>에서 로그 파일을 저장해 보내 주세요. 방 주소는 일부만 표시돼요.</p>
+        <pre class="logtext" id="netLogText" aria-label="연결 로그 내용"></pre>
+        <div class="logbtns">
+          <button class="btn yellow small" id="downloadLogBtn" type="button">로그 파일 저장 (.txt)</button>
+          <button class="btn ghost small" id="copyLogBtn" type="button">로그 복사</button>
+          <button class="btn ghost small" id="clearLogBtn" type="button">로그 지우기</button>
+        </div>
+      </details>
     </aside>
   </div>
 </div>
@@ -639,7 +674,10 @@ var touchBtns=document.querySelectorAll("[data-touch]");
 var dpadArrows=document.querySelectorAll("[data-dir]");
 function syncTouchBtns(){
   touchBtns.forEach(function(b){b.classList.toggle("pressed",!!touch[b.getAttribute("data-touch")])});
-  dpadArrows.forEach(function(a){a.classList.toggle("active",!!touch[a.getAttribute("data-dir")])});
+  dpadArrows.forEach(function(a){
+    var dirs=a.getAttribute("data-dir").split("-");
+    a.classList.toggle("active",dirs.every(function(d){return !!touch[d]}));
+  });
 }
 touchBtns.forEach(function(b){
   var name=b.getAttribute("data-touch");
@@ -1594,6 +1632,104 @@ var hostConn=null,lastSentInput="";
 var scanning=false,scanGen=0,roomsFound=[],pendingProbes={},pendingJoins={},claiming=false,claimGen=0,joining=false;
 var hostInfo=null,createdAt=0;
 var inviteRoomId=null,inviteState="none",inviteAutoTimer=null;
+var inviteAltRoomId=null,altPeer=null,altRoomId=null,altPeerReady=false,altPeerPending=false;
+
+/* ---- 연결 로그 ----
+   같은 IP에서만 되는 제한은 없어요. 다른 망에서는 WebRTC 직접 연결
+   협상(NAT·방화벽·TURN)이나 연결 서버 차단 때문에 실패할 수 있어서,
+   어느 단계에서 막혔는지 파일로 남겨 확인할 수 있게 해요. */
+var netLogLines=[],netLogStartedAt=Date.now();
+function maskId(id){
+  if(!id)return "-";
+  id=String(id);
+  return id.length<=10?id:(id.slice(0,7)+"…"+id.slice(-4));
+}
+function netLog(event,detail){
+  var now=new Date();
+  var elapsed=((now.getTime()-netLogStartedAt)/1000).toFixed(1);
+  var line="["+now.toLocaleTimeString("ko-KR",{hour12:false})+" +"+elapsed+"s] "+event;
+  if(detail!==undefined&&detail!==null&&detail!==""){
+    line+=" "+(typeof detail==="string"?detail:JSON.stringify(detail));
+  }
+  netLogLines.push(line);
+  if(netLogLines.length>400)netLogLines.splice(0,netLogLines.length-400);
+  var el=$("netLogText");
+  if(el){el.textContent=netLogLines.join("\n");el.scrollTop=el.scrollHeight}
+  try{console.log("[밤티고릴라배구 연결] "+line)}catch(e){}
+}
+function netLogText(){
+  return [
+    "밤티고릴라배구 연결 로그",
+    "생성: "+new Date().toLocaleString("ko-KR"),
+    "브라우저: "+navigator.userAgent,
+    "언어: "+(navigator.language||"-")+" / 온라인: "+navigator.onLine,
+    "화면: "+window.innerWidth+"x"+window.innerHeight+" / 모드: "+mode,
+    "초대방: "+maskId(inviteRoomId)+" / 우회방: "+maskId(inviteAltRoomId||altRoomId),
+    "----------------------------------------"
+  ].concat(netLogLines).join("\n")+"\n";
+}
+function openNetLog(){
+  var box=$("netLogBox");
+  if(box)box.open=true;
+}
+$("downloadLogBtn").addEventListener("click",function(){
+  var blob=new Blob([netLogText()],{type:"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  var stamp=new Date().toISOString().replace(/[:.]/g,"-").slice(0,19);
+  a.href=url;a.download="밤티고릴라배구-연결로그-"+stamp+".txt";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},1000);
+  netLog("log-downloaded");
+  toast("연결 로그 파일을 저장했어요");
+});
+$("copyLogBtn").addEventListener("click",function(){
+  copyText(netLogText(),"연결 로그를 복사했어요");
+});
+$("clearLogBtn").addEventListener("click",function(){
+  netLogLines=[];$("netLogText").textContent="";
+  netLog("log-cleared");
+});
+window.addEventListener("error",function(e){
+  netLog("window-error",{message:String(e.message||"").slice(0,200)});
+});
+window.addEventListener("unhandledrejection",function(e){
+  netLog("unhandled-rejection",{message:String((e.reason&&e.reason.message)||e.reason||"").slice(0,200)});
+});
+netLog("page-load",{invite:!!/[?&#]room=/.test(location.search+location.hash),online:navigator.onLine});
+function attachIceLog(conn,label){
+  try{
+    var pc=conn&&conn.peerConnection;
+    if(!pc||pc._bbvLogged)return;
+    pc._bbvLogged=true;
+    function state(kind){
+      netLog(label+"-"+kind,{ice:pc.iceConnectionState,connection:pc.connectionState,signaling:pc.signalingState});
+      if(pc.iceConnectionState==="connected"||pc.iceConnectionState==="completed"||
+         pc.iceConnectionState==="failed"||pc.iceConnectionState==="disconnected"){
+        if(pc.getStats)pc.getStats().then(function(stats){
+          var pair=null,cands={};
+          stats.forEach(function(r){
+            if(r.type==="local-candidate"||r.type==="remote-candidate")cands[r.id]=r;
+            if(r.type==="candidate-pair"&&(r.selected||r.nominated))pair=r;
+          });
+          if(pair){
+            var local=cands[pair.localCandidateId]||{},remote=cands[pair.remoteCandidateId]||{};
+            netLog(label+"-candidate-pair",{
+              state:pair.state,localType:local.candidateType||"-",remoteType:remote.candidateType||"-",
+              protocol:local.protocol||remote.protocol||"-",relayProtocol:local.relayProtocol||"-"
+            });
+          }
+        }).catch(function(){});
+      }
+    }
+    pc.addEventListener("iceconnectionstatechange",function(){state("ice")});
+    pc.addEventListener("connectionstatechange",function(){state("connection")});
+    pc.addEventListener("icecandidateerror",function(e){
+      netLog(label+"-ice-candidate-error",{code:e.errorCode||"-",text:String(e.errorText||"").slice(0,120),url:String(e.url||"").replace(/:[^:@/]+@/,"@")});
+    });
+    state("ice-initial");
+  }catch(e){}
+}
 
 function slotId(i){return SLOT_PREFIX+i}
 function peerAvailable(){return typeof Peer!=="undefined"}
@@ -1620,6 +1756,8 @@ function destroySlotPeer(){
 }
 function destroyPeer(){
   destroySlotPeer();
+  if(altPeer){try{altPeer.destroy()}catch(e){}}
+  altPeer=null;altRoomId=null;altPeerReady=false;altPeerPending=false;
   if(lobbyTimer){clearInterval(lobbyTimer);lobbyTimer=null}
   if(peer){
     if(peer._failAttempt)peer._failAttempt();
@@ -1628,6 +1766,7 @@ function destroyPeer(){
   peer=null;peerOpen=false;peerTransport=null;guestConn=null;hostConn=null;guestAcked=false;
 }
 function handlePeerError(err){
+  netLog("peer-error",{type:(err&&err.type)||"-",message:String((err&&err.message)||err||"").slice(0,220)});
   if(err&&err.type==="peer-unavailable"){
     var msg=String(err.message||"");
     Object.keys(pendingProbes).forEach(function(id){
@@ -1709,6 +1848,7 @@ RelayPeer.prototype._connect=function(){
     return;
   }
   this.id="mq"+this._tryIdx+"-"+this._suffix;
+  netLog("relay-connect-attempt",{broker:this._tryIdx,url:RELAY_BROKERS[this._tryIdx],id:maskId(this.id)});
   var ws;
   try{ws=new WebSocket(RELAY_BROKERS[this._tryIdx],"mqtt")}
   catch(e){this._failover();return}
@@ -1748,6 +1888,7 @@ RelayPeer.prototype._connect=function(){
         connacked=true;clearTimeout(timer);
         self.disconnected=false;self._openedOnce=true;
         self.brokerIdx=self._tryIdx;self._tries=0;
+        netLog("relay-open",{broker:self.brokerIdx,id:maskId(self.id)});
         self._sendSubscribe(self._inbox(self.id));
         for(var i=0;i<self._subs.length;i++)self._sendSubscribe(self._subs[i].topic);
         if(self._lobby&&typeof mode!=="undefined"&&mode==="host"){
@@ -1764,8 +1905,9 @@ RelayPeer.prototype._connect=function(){
       }
     }
   };
-  ws.onerror=function(){try{ws.close()}catch(e){}};
+  ws.onerror=function(){netLog("relay-socket-error",{broker:self._tryIdx});try{ws.close()}catch(e){}};
   ws.onclose=function(){
+    netLog("relay-socket-close",{broker:self._tryIdx,wasOpen:connacked||self._openedOnce,destroyed:self.destroyed});
     clearTimeout(timer);
     if(self._ws===ws)self._ws=null;
     if(self.destroyed)return;
@@ -1880,6 +2022,7 @@ RelayPeer.prototype._newConn=function(remoteId,cid,metadata){
   return conn;
 };
 RelayPeer.prototype.connect=function(remoteId,opts){
+  netLog("relay-connect",{from:maskId(this.id),to:maskId(remoteId),kind:(opts&&opts.metadata&&opts.metadata.kind)||"-"});
   var self=this;
   var cid=Math.random().toString(36).slice(2,10);
   var conn=this._newConn(remoteId,cid,opts&&opts.metadata);
@@ -1901,6 +2044,9 @@ RelayPeer.prototype.connect=function(remoteId,opts){
   return conn;
 };
 RelayPeer.prototype._handleEnvelope=function(env){
+  if(env.k!=="ping"&&!(env.k==="data"&&env.d&&(env.d.t==="state"||env.d.t==="input"))){
+    netLog("relay-envelope",{kind:env.k,from:maskId(env.f),dataType:(env.d&&env.d.t)||"-"});
+  }
   var conn=this._conns[env.c];
   if(env.k==="open"){
     if(conn){ /* 재전송된 접속 요청: 확인만 다시 보내요 */
@@ -2010,9 +2156,11 @@ function startPeer(kind,brokerIdx,timeoutMs){
       p=(kind==="relay")?new RelayPeer(brokerIdx):new Peer(undefined,iceConfig());
     }catch(e){reject(e);return}
     peer=p;peerTransport=kind;peerOpen=false;
+    netLog("transport-start",{kind:kind,broker:(brokerIdx===undefined?null:brokerIdx),timeoutMs:timeoutMs});
     var settled=false;
     var timer=setTimeout(function(){
       if(settled)return;settled=true;
+      netLog("transport-timeout",{kind:kind,broker:(brokerIdx===undefined?null:brokerIdx)});
       if(peer===p)destroyPeer();else{try{p.destroy()}catch(e){}}
       reject(new Error("timeout"));
     },timeoutMs);
@@ -2020,7 +2168,8 @@ function startPeer(kind,brokerIdx,timeoutMs){
       if(settled)return;settled=true;clearTimeout(timer);
       reject(new Error("cancelled"));
     };
-    p.on("open",function(){
+    p.on("open",function(id){
+      netLog("transport-open",{kind:kind,id:maskId(id||p.id),broker:(p.brokerIdx===undefined?null:p.brokerIdx)});
       /* 재연결로 다시 열릴 때도 peerOpen을 되살려요 */
       if(peer===p)peerOpen=true;
       if(settled)return;settled=true;clearTimeout(timer);
@@ -2031,6 +2180,7 @@ function startPeer(kind,brokerIdx,timeoutMs){
       if(!peerOpen&&!settled){settled=true;clearTimeout(timer);reject(err)}
     });
     p.on("disconnected",function(){
+      netLog("transport-disconnected",{kind:kind,id:maskId(p.id)});
       if(peer===p)peerOpen=false;
       if(!p.destroyed){try{p.reconnect()}catch(e){}}
     });
@@ -2141,6 +2291,7 @@ function scanLobby(manual){
   if(inviteState==="pending"||inviteState==="joining")return;
   if(!peerAvailable())loadPeerFallback(function(){}); /* 없어도 우회 연결로 진행해요 */
   scanning=true;
+  netLog("lobby-scan-start",{manual:!!manual});
   var gen=++scanGen;
   if(manual||roomsFound.length===0)renderRooms(null,"열린 방을 찾는 중이에요…");
   setStatus("로비 불러오는 중…","wait");
@@ -2237,7 +2388,7 @@ function roomCard(room,mine){
 /* ---- 방 만들기 (호스트) ---- */
 function currentRoomInfo(){
   return{
-    t:"room",slot:mySlot,hostId:(peer&&peer.id)||null,title:roomTitleVal(),host:myNick(),
+    t:"room",slot:mySlot,hostId:(peer&&peer.id)||null,altId:altRoomId,title:roomTitleVal(),host:myNick(),
     target:parseInt($("targetSel").value,10)||15,speed:gameSpeed,
     status:guestConn?(G.phase==="prestart"?"full":"playing"):"waiting",createdAt:createdAt,ts:Date.now()
   };
@@ -2344,6 +2495,67 @@ function onSlotConnection(conn){
     }
   });
 }
+/* 방장은 직접 연결(PeerJS)과 우회 연결(MQTT 중계)을 동시에 열어 둬요.
+   초대 링크에 두 주소를 모두 넣어, 친구 망에서 직접 연결 협상이
+   막히면 우회 주소로 자동 재입장하게 해요. (같은 IP 제한이 아니라
+   서로 다른 공유기·모바일망 사이의 NAT/방화벽 문제 대응이에요) */
+function updateInvitePathStatus(){
+  var el=$("invitePathStatus");
+  if(el){
+    el.textContent=altPeerReady
+      ?"직접 연결 + 우회 연결, 두 경로가 준비됐어요. 친구 망에서 하나가 막혀도 다른 경로로 자동 입장해요. 이제 초대 링크를 복사해 보내세요."
+      :(altPeerPending
+        ?"우회 연결 경로를 준비하는 중이에요. 준비 완료 문구가 뜨면 초대 링크를 복사해 보내세요."
+        :"연결 경로는 하나만 준비됐어요. 그래도 초대 링크로 입장할 수 있어요.");
+  }
+  if(mode==="host"&&peer&&peer.id)$("inviteLinkText").textContent=currentInviteUrl();
+}
+function startAltHostPeer(){
+  if(altPeer||altPeerPending||mode!=="host")return;
+  altPeerPending=true;updateInvitePathStatus();
+  var wantRelay=peerTransport!=="relay";
+  netLog("alt-host-start",{primary:peerTransport,alt:wantRelay?"relay":"cloud"});
+  var p=null;
+  try{
+    p=wantRelay?new RelayPeer(null):(peerAvailable()?new Peer(undefined,iceConfig()):null);
+  }catch(e){
+    netLog("alt-host-create-failed",{message:String(e&&e.message||e).slice(0,160)});
+  }
+  if(!p){altPeerPending=false;updateInvitePathStatus();return}
+  altPeer=p;
+  var timer=setTimeout(function(){
+    if(altPeer===p&&!altPeerReady){
+      netLog("alt-host-timeout",{alt:wantRelay?"relay":"cloud"});
+      try{p.destroy()}catch(e){}
+      altPeer=null;altPeerPending=false;updateInvitePathStatus();
+    }
+  },12000);
+  p.on("open",function(id){
+    clearTimeout(timer);
+    if(altPeer!==p||mode!=="host")return;
+    altRoomId=id||p.id;altPeerReady=true;altPeerPending=false;
+    netLog("alt-host-ready",{alt:wantRelay?"relay":"cloud",id:maskId(altRoomId),broker:(p.brokerIdx===undefined?null:p.brokerIdx)});
+    hostInfo=currentRoomInfo();
+    updateInvitePathStatus();renderRooms(null);
+    if(!guestConn)toast("우회 연결 경로까지 준비됐어요. 이제 초대 링크를 복사해 보내세요");
+  });
+  p.on("connection",function(conn){
+    netLog("alt-host-connection",{from:maskId(conn.peer),kind:(conn.metadata&&conn.metadata.kind)||"-"});
+    onHostConnection(conn);
+  });
+  p.on("error",function(err){
+    netLog("alt-host-error",{type:(err&&err.type)||"-",message:String((err&&err.message)||err||"").slice(0,200)});
+    if(altPeer===p&&!altPeerReady){
+      clearTimeout(timer);
+      try{p.destroy()}catch(e){}
+      altPeer=null;altPeerPending=false;updateInvitePathStatus();
+    }
+  });
+  p.on("disconnected",function(){
+    netLog("alt-host-disconnected",{id:maskId(p.id)});
+    if(mode==="host"&&!p.destroyed){try{p.reconnect()}catch(e){}}
+  });
+}
 $("hostBtn").addEventListener("click",function(){
   ensureAudio();
   var btn=this;
@@ -2361,6 +2573,7 @@ $("hostBtn").addEventListener("click",function(){
      있으면 그 연결을 그대로 써서 방이 바로 열리고, 초대 링크에 이
      주소가 들어가 친구가 링크만으로 바로 입장해요. */
   claiming=true;
+  netLog("host-create-start");
   var gen=++claimGen,startedAt=Date.now();
   scanGen++;scanning=false; /* 진행 중인 로비 스캔이 방 만들기를 방해하지 않게 */
   function progress(){
@@ -2395,14 +2608,18 @@ $("hostBtn").addEventListener("click",function(){
     setStatus(peerTransport==="relay"?"방 열림(우회 연결) · 친구가 들어오면 코트 한가운데 게임시작 버튼이 켜져요":"방 열림 · 친구가 들어오면 코트 한가운데 게임시작 버튼이 켜져요","wait");
     renderRooms(null);updateScoreboard();
     blurGameFocus();
-    toast("방이 열렸어요. 아래 초대 링크를 복사해 친구에게 보내세요");
+    netLog("host-room-open",{transport:peerTransport,id:maskId(peer&&peer.id),broker:(peer&&peer.brokerIdx===undefined?null:(peer&&peer.brokerIdx))});
+    toast("방이 열렸어요. 우회 경로 준비 완료 문구가 뜨면 초대 링크를 복사해 보내세요");
+    startAltHostPeer(); /* 직접 연결이 막힌 친구도 들어올 수 있게 우회 경로도 열어요 */
     claimLobbySlot(); /* 로비 목록 등록은 뒤에서 조용히 */
   }).catch(function(err){
     done();
     if(gen!==claimGen||(err&&err.message==="cancelled"))return;
     claiming=false;
+    netLog("host-create-failed",{message:String((err&&err.message)||err||"").slice(0,200)});
+    openNetLog();
     btn.disabled=false;btn.textContent="방 만들기";
-    toast("연결 서버에 닿지 못해 방을 열지 못했어요");
+    toast("연결 서버에 닿지 못해 방을 열지 못했어요. 아래 연결 로그를 확인해 주세요");
     setStatus("방 열기 실패 · 인터넷 연결을 확인하고 다시 눌러 주세요","");
     scanLobby(true);
   });
@@ -2422,12 +2639,21 @@ function acceptGuest(conn,nick){
     sendWelcome(conn);updateScoreboard();
     return;
   }
+  if(guestConn&&!guestAcked){
+    /* 친구가 직접 연결로 들어온 줄 알았는데 확인이 안 된 상태에서
+       우회 경로로 다시 입장한 경우예요. 새 연결로 교체해요. */
+    netLog("host-guest-replace-unacked",{old:maskId(guestConn.peer),next:maskId(conn.peer)});
+    var oldConn=guestConn;guestConn=null;
+    try{oldConn.close()}catch(e){}
+  }
   if(guestConn){
+    netLog("host-guest-full",{from:maskId(conn.peer)});
     try{conn.send({t:"full"})}catch(e){}
     setTimeout(function(){try{conn.close()}catch(e){}},350);
     return;
   }
   guestConn=conn;
+  netLog("host-guest-accepted",{from:maskId(conn.peer),nick:String(nick||"친구").slice(0,12)});
   guestNick=String(nick||"친구").slice(0,12);
   guestInput={x:0,y:0,p:false};
   guestAcked=false;
@@ -2443,12 +2669,16 @@ function acceptGuest(conn,nick){
   renderRooms(null);updateScoreboard();
 }
 function onHostConnection(conn){
+  netLog("host-connection",{from:maskId(conn.peer),kind:(conn.metadata&&conn.metadata.kind)||"-"});
+  attachIceLog(conn,"host");
   var sawMessage=false,promoteTimer=null;
   /* 연결이 열리면 방장 화면에 바로 표시해요. join 메시지가 어떤 이유로든
      닿지 않아도, 열린 연결 자체를 입장으로 받아 "친구는 들어왔다는데
      방장은 대기 중"인 상태가 생기지 않게 해요. (로비 조회용 probe는
      곧바로 메시지가 오므로 그 경우엔 승격하지 않아요) */
   conn.on("open",function(){
+    netLog("host-connection-open",{from:maskId(conn.peer),kind:(conn.metadata&&conn.metadata.kind)||"-"});
+    attachIceLog(conn,"host");
     if(mode!=="host"||guestConn)return;
     /* 로비 조회(probe) 연결은 친구로 승격하지 않아요. 입장 의도가
        확인된 연결(join 메타데이터, 또는 메타데이터 없는 옛 버전)만요. */
@@ -2460,6 +2690,7 @@ function onHostConnection(conn){
   });
   conn.on("data",function(data){
     if(!data||!data.t)return;
+    if(data.t!=="input")netLog("host-data",{type:data.t,from:maskId(conn.peer)});
     sawMessage=true;
     if(promoteTimer){clearTimeout(promoteTimer);promoteTimer=null}
     if(data.t==="probe"){
@@ -2498,6 +2729,7 @@ function onHostConnection(conn){
     }
   });
   function gone(){
+    netLog("host-connection-gone",{from:maskId(conn.peer),wasGuest:conn===guestConn,sawMessage:sawMessage});
     if(promoteTimer){clearTimeout(promoteTimer);promoteTimer=null}
     if(conn===guestConn)onGuestLeave();
   }
@@ -2531,7 +2763,9 @@ $("closeRoomBtn").addEventListener("click",function(){closeRoom();toast("방을 
 var INVITE_URL="https://bjbj9857-sys.github.io/lightning-volleyball-online/";
 function currentInviteUrl(){
   if(mode!=="host"||!peer||!peer.id)return null;
-  return INVITE_URL+"?room="+encodeURIComponent(peer.id);
+  var url=INVITE_URL+"?room="+encodeURIComponent(peer.id);
+  if(altRoomId)url+="&alt="+encodeURIComponent(altRoomId);
+  return url;
 }
 function copyText(text,okMsg){
   function done(){toast(okMsg)}
@@ -2552,7 +2786,13 @@ function fallbackCopy(text){
   return ok;
 }
 function copyInviteLink(){
+  if(mode==="host"&&altPeerPending){
+    toast("우회 연결 경로를 준비하는 중이에요. 준비 완료 문구가 뜨면 다시 복사해 주세요");
+    netLog("invite-copy-waiting-alt");
+    return;
+  }
   var url=currentInviteUrl();
+  netLog("invite-copy",{paths:altRoomId?2:1,primary:maskId(peer&&peer.id),alt:maskId(altRoomId)});
   if(!url){
     toast("먼저 방을 만들어 주세요. 방 안에서 바로 입장되는 초대 링크를 복사할 수 있어요");
     $("hostBtn").focus();
@@ -2563,6 +2803,7 @@ function copyInviteLink(){
 $("copyLinkBtn").addEventListener("click",copyInviteLink);
 $("copyLinkBtnLobby").addEventListener("click",copyInviteLink);
 $("copyInviteBtn").addEventListener("click",function(){
+  if(mode==="host"&&altPeerPending){copyInviteLink();return}
   var url=currentInviteUrl();
   if(!url){copyInviteLink();return}
   var text="밤티고릴라배구 하자! 이 링크를 열면 바로 내 방으로 입장돼.\n"+url;
@@ -2571,11 +2812,13 @@ $("copyInviteBtn").addEventListener("click",function(){
 
 /* ---- 방 입장 (게스트) ---- */
 function joinRoom(room){
-  joinById(room.hostId||slotId(room.slot),room.title);
+  joinById(room.hostId||slotId(room.slot),room.title,1,room.altId||null);
 }
-function joinById(hostId,title,attempt){
+function joinById(hostId,title,attempt,altId){
   ensureAudio();
   attempt=attempt||1;
+  netLog("join-start",{attempt:attempt,to:maskId(hostId),alt:maskId(altId),
+    transport:relayBrokerOf(hostId)!==null?"relay":"cloud",broker:relayBrokerOf(hostId)});
   if(claiming){toast("방을 여는 중이에요. 잠시만 기다려 주세요");return}
   if(joining||mode!=="idle"||!hostId)return;
   joining=true;
@@ -2584,24 +2827,37 @@ function joinById(hostId,title,attempt){
   setStatus("“"+(title||"초대받은 방")+"”에 입장하는 중…"+(attempt>1?" (다시 시도 중)":""),"wait");
   function fail(msg,retryable){
     joining=false;
+    netLog("join-failed",{attempt:attempt,to:maskId(hostId),retryable:!!retryable,message:msg||"-"});
     /* 다른 PC·다른 망에서는 첫 연결 협상이 실패하는 일이 잦아요.
-       한 번은 자동으로 새 연결로 다시 시도해요. */
-    if(retryable&&attempt<2&&mode==="idle"){
-      setStatus("연결이 닿지 않아 다시 시도하는 중…","wait");
-      setTimeout(function(){joinById(hostId,title,attempt+1)},600);
+       초대 링크에 우회 주소가 있으면 그쪽으로 바꿔 다시 시도하고,
+       그래도 안 되면 원래 주소로 한 번 더 시도해요. */
+    var maxAttempt=altId?3:2;
+    if(retryable&&attempt<maxAttempt&&mode==="idle"){
+      var switchPath=!!(altId&&altId!==hostId);
+      var nextId=switchPath?altId:hostId;
+      var nextAlt=switchPath?hostId:altId;
+      setStatus(switchPath
+        ?"직접 연결이 닿지 않아 우회 경로로 다시 입장하는 중…"
+        :"연결이 닿지 않아 다시 시도하는 중…","wait");
+      netLog("join-retry",{nextAttempt:attempt+1,to:maskId(nextId),switched:switchPath});
+      setTimeout(function(){joinById(nextId,title,attempt+1,nextAlt)},600);
       return;
     }
     if(isInvite){
       inviteState="failed";
       $("inviteJoinBox").classList.remove("hidden");
     }
+    openNetLog();
+    setStatus("입장하지 못했어요 · 아래 연결 로그 파일을 저장해 방장에게 보내 주세요","");
     if(msg)toast(msg);
     scanLobby(true);
   }
   var relayIdx=relayBrokerOf(hostId);
   ensureGuestPeer(relayIdx!==null?"relay":"cloud",relayIdx).then(function(){
     if(mode!=="idle"){joining=false;return}
+    netLog("join-transport-ready",{attempt:attempt,myId:maskId(peer&&peer.id),transport:peerTransport,broker:(peer&&peer.brokerIdx===undefined?null:(peer&&peer.brokerIdx))});
     var conn=peer.connect(hostId,{reliable:true,metadata:{kind:"join"}});
+    attachIceLog(conn,"guest");
     var joined=false,finished=false,joinTimer=null;
     function cleanup(){
       clearTimeout(timer);
@@ -2610,13 +2866,18 @@ function joinById(hostId,title,attempt){
     }
     /* 릴레이를 거치는 연결은 협상에 10초 넘게 걸릴 수 있어요.
        예전 9초 제한에서는 닿기 직전에 포기해 버렸어요. */
+    var maxAttempt=altId?3:2;
+    var joinTimeoutMs=attempt<maxAttempt?9000:18000;
     var timer=setTimeout(function(){
-      if(!joined&&!finished){finished=true;cleanup();try{conn.close()}catch(e){}
+      if(!joined&&!finished){finished=true;cleanup();
+        netLog("join-timeout",{attempt:attempt,to:maskId(hostId),timeoutMs:joinTimeoutMs,connOpen:!!conn.open});
+        try{conn.close()}catch(e){}
         fail("입장이 오래 걸려요. 방장이 방을 열어 둔 상태인지 확인하고 다시 눌러 주세요",true)}
-    },20000);
+    },joinTimeoutMs);
     pendingJoins[hostId]=function(){
       if(!joined&&!finished){
         finished=true;cleanup();
+        netLog("join-peer-unavailable",{attempt:attempt,to:maskId(hostId)});
         fail("방을 찾지 못했어요. 방장이 방을 닫았거나 연결이 끊겼을 수 있어요",true);
       }
     };
@@ -2625,6 +2886,8 @@ function joinById(hostId,title,attempt){
       try{conn.send({t:"join",nick:nick})}catch(e){}
     }
     conn.on("open",function(){
+      netLog("join-connection-open",{attempt:attempt,to:maskId(hostId)});
+      attachIceLog(conn,"guest");
       setStatus("방에 연결됐어요 · 입장 확인 중…","wait");
       sendJoin();
       /* welcome이 올 때까지 join을 반복해 보내요. 한 번의 메시지가
@@ -2634,6 +2897,7 @@ function joinById(hostId,title,attempt){
     });
     conn.on("data",function(data){
       if(!data||!data.t)return;
+      if(data.t!=="state")netLog("join-data",{type:data.t,attempt:attempt,from:maskId(hostId)});
       if(data.t==="welcome"){
         if(joined){ /* 재전송된 welcome: 확인만 다시 보내요 */
           try{conn.send({t:"joined-ack"})}catch(e){}
@@ -2641,6 +2905,7 @@ function joinById(hostId,title,attempt){
         }
         joined=true;finished=true;cleanup();
         joining=false;
+        netLog("join-welcome",{attempt:attempt,from:maskId(hostId),transport:peerTransport});
         if(isInvite){inviteState="joined";$("inviteJoinBox").classList.add("hidden")}
         mode="guest";mySide=1;hostConn=conn;
         blurGameFocus(); /* 입장 버튼 포커스를 풀어 스페이스바가 다시 누르지 않게 */
@@ -2657,7 +2922,7 @@ function joinById(hostId,title,attempt){
         finished=true;cleanup();
         joining=false;
         try{conn.close()}catch(e){}
-        joinById(data.hostId,title);
+        joinById(data.hostId,title,1,altId);
       }else if(data.t==="full"){
         finished=true;cleanup();
         try{conn.close()}catch(e){}
@@ -2669,6 +2934,7 @@ function joinById(hostId,title,attempt){
       }
     });
     conn.on("close",function(){
+      netLog("join-connection-close",{attempt:attempt,to:maskId(hostId),joined:joined,mode:mode});
       if(mode==="guest"&&hostConn===conn){
         mode="idle";mySide=-1;hostConn=null;netCur=null;netPrev=null;
         resetWaiting();
@@ -2681,13 +2947,15 @@ function joinById(hostId,title,attempt){
         fail("입장하지 못했어요. 다시 눌러 주세요",true);
       }
     });
-    conn.on("error",function(){
+    conn.on("error",function(err){
+      netLog("join-connection-error",{attempt:attempt,to:maskId(hostId),message:String((err&&err.message)||err||"").slice(0,200)});
       if(!joined&&!finished){
         finished=true;cleanup();
         fail("입장하지 못했어요. 다시 눌러 주세요",true);
       }
     });
-  }).catch(function(){
+  }).catch(function(err){
+    netLog("join-transport-failed",{attempt:attempt,to:maskId(hostId),message:String((err&&err.message)||err||"").slice(0,200)});
     fail("연결 서버에 닿지 못했어요. 잠시 뒤 다시 눌러 주세요",true);
   });
 }
@@ -2888,6 +3156,11 @@ updateScoreboard();
   var m=/[?&#]room=([A-Za-z0-9-]{1,64})/.exec(location.search+location.hash);
   if(m){
     inviteRoomId=/^\d{1,2}$/.test(m[1])?slotId(parseInt(m[1],10)):m[1];
+    var altMatch=/[?&#](?:alt|relay)=([A-Za-z0-9-]{1,64})/.exec(location.search+location.hash);
+    inviteAltRoomId=altMatch?altMatch[1]:null;
+    netLog("invite-link-opened",{room:maskId(inviteRoomId),alt:maskId(inviteAltRoomId),
+      roomTransport:relayBrokerOf(inviteRoomId)!==null?"relay":"cloud",
+      altTransport:inviteAltRoomId?(relayBrokerOf(inviteAltRoomId)!==null?"relay":"cloud"):"-"});
     inviteState="pending";
     $("inviteJoinBox").classList.remove("hidden");
     renderRooms(null,"초대받은 방에 입장 준비 중이에요…");
@@ -2899,7 +3172,7 @@ updateScoreboard();
     });
     inviteAutoTimer=setTimeout(function(){
       inviteAutoTimer=null;
-      joinById(inviteRoomId,"초대받은 방");
+      joinById(inviteRoomId,"초대받은 방",1,inviteAltRoomId);
     },1500);
   }else{
     scanLobby(false);
@@ -2907,7 +3180,7 @@ updateScoreboard();
 })();
 $("inviteJoinBtn").addEventListener("click",function(){
   if(inviteAutoTimer){clearTimeout(inviteAutoTimer);inviteAutoTimer=null}
-  if(inviteRoomId)joinById(inviteRoomId,"초대받은 방");
+  if(inviteRoomId)joinById(inviteRoomId,"초대받은 방",1,inviteAltRoomId);
 });
 setInterval(function(){
   if(mode==="idle"&&!document.hidden)scanLobby(false);
@@ -2922,6 +3195,10 @@ setInterval(function(){
   }
   if(slotPeer&&slotPeer.disconnected&&!slotPeer.destroyed){
     try{slotPeer.reconnect()}catch(e){}
+  }
+  if(altPeer&&altPeer.disconnected&&!altPeer.destroyed){
+    netLog("alt-host-reconnect",{id:maskId(altPeer.id)});
+    try{altPeer.reconnect()}catch(e){}
   }
 },4000);
 /* 탭을 닫거나 새로고침할 때 슬롯을 바로 반납해요.
