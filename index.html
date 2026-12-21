@@ -209,9 +209,9 @@
 <div class="wrap">
 
   <section class="steps" aria-label="친구 초대 방법">
-    <div class="step"><div class="n">1</div><div><b>혼자 하거나 방을 만드세요</b><span>AI와 바로 대전할 수도 있고, “방 만들고 로비에 열기”로 친구와 할 수도 있어요.</span></div></div>
-    <div class="step"><div class="n">2</div><div><b>게임초대 링크를 복사해 보내세요</b><span>“게임초대 링크 복사” 버튼을 누르면 링크가 복사돼요.</span></div></div>
-    <div class="step"><div class="n">3</div><div><b>친구가 로비에서 방을 선택해 입장</b><span>열린 방 목록에서 내 방을 눌러 입장하면 바로 1대1 경기가 시작돼요.</span></div></div>
+    <div class="step"><div class="n">1</div><div><b>닉네임만 입력하고 방을 만드세요</b><span>방 제목은 비워 둬도 돼요. AI와 혼자 대전할 수도 있어요.</span></div></div>
+    <div class="step"><div class="n">2</div><div><b>방 안에서 초대 링크를 복사해 보내세요</b><span>방이 열리면 바로 입장되는 초대 링크가 생겨요.</span></div></div>
+    <div class="step"><div class="n">3</div><div><b>친구가 링크를 열면 바로 입장</b><span>로비 목록에서 방을 찾을 필요 없이, 링크를 열면 내 방으로 바로 들어와 경기가 시작돼요.</span></div></div>
   </section>
 
   <div class="layout">
@@ -224,7 +224,7 @@
         </div>
         <div class="courtbox">
           <canvas id="cv" width="864" height="608" aria-label="밤티고릴라배구 코트"></canvas>
-          <div class="banner" id="banner">로비에서 방을 선택하세요</div>
+          <div class="banner" id="banner">혼자 하거나 방을 만들어 초대 링크를 보내세요</div>
         </div>
         <div class="statusrow">
           <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">로비 연결 중…</span></span>
@@ -279,7 +279,7 @@
 
     <aside class="card" aria-label="로비">
       <h2>로비</h2>
-      <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 로비에 공개 방으로 열리고, 초대 링크로 들어온 친구가 목록에서 선택해 입장해요. 온라인 대전에서는 각자 자기 PC에서 <b>방향키 + 스페이스바(세게치기)</b>로 조작해요.</p>
+      <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 <b>내 방으로 바로 입장되는 초대 링크</b>가 생기고, 친구는 링크만 열면 돼요. 온라인 대전에서는 각자 자기 PC에서 <b>방향키 + 스페이스바(세게치기)</b>로 조작해요.</p>
 
       <button class="btn yellow wide" id="soloBtn" type="button">혼자 하기 · AI와 대전</button>
       <p class="note" id="soloNote">바로 시작해요. 왼쪽 고릴라가 당신이고, 오른쪽은 원본 방식대로 움직이는 AI예요. 혼자 할 때는 <b>방향키 + 스페이스바(세게치기)</b>로 조작하세요.</p>
@@ -287,6 +287,11 @@
       <div class="field">
         <label for="nick">내 닉네임</label>
         <input id="nick" maxlength="12" placeholder="예: 아준이네" autocomplete="off" />
+      </div>
+      <div class="invitebox hidden" id="inviteJoinBox" style="margin:0 0 12px">
+        <b>초대받은 방이 있어요</b>
+        <p>닉네임을 입력하고 아래 버튼을 누르면 그 방으로 바로 입장해요. 가만히 있으면 잠시 뒤 자동으로 입장해요.</p>
+        <button class="btn yellow wide" id="inviteJoinBtn" type="button">초대받은 방 바로 입장</button>
       </div>
       <div class="row2">
         <div class="field">
@@ -302,16 +307,16 @@
           </select>
         </div>
       </div>
-      <button class="btn wide" id="hostBtn" type="button">방 만들고 로비에 열기</button>
-      <button class="btn ghost wide" id="copyLinkBtnLobby" type="button" style="margin-top:8px">게임초대 링크 복사</button>
+      <button class="btn wide" id="hostBtn" type="button">방 만들기</button>
+      <button class="btn ghost wide" id="copyLinkBtnLobby" type="button" style="margin-top:8px">초대 링크 복사 (방을 만든 뒤)</button>
 
       <div class="invitebox hidden" id="inviteBox">
-        <b>방이 로비에 열렸어요</b>
-        <p>아래 버튼을 누르면 <b>게임초대 링크가 복사</b>돼요. 친구에게 보내면 친구는 링크로 들어와 로비 목록에서
-           “<span id="inviteTitle"></span>” 방을 선택해 입장하면 돼요.</p>
-        <p class="invitelink" id="inviteLinkText">https://bjbj9857-sys.github.io/lightning-volleyball-online/</p>
+        <b>방이 열렸어요 — 초대 링크를 보내세요</b>
+        <p>아래 링크를 친구에게 보내면, 친구는 링크를 여는 것만으로
+           “<span id="inviteTitle"></span>” 방에 바로 입장해요. 로비에서 방을 찾을 필요가 없어요.</p>
+        <p class="invitelink" id="inviteLinkText"></p>
         <div class="btns">
-          <button class="btn yellow small" id="copyLinkBtn" type="button">게임초대 링크 복사</button>
+          <button class="btn yellow small" id="copyLinkBtn" type="button">초대 링크 복사</button>
           <button class="btn ghost small" id="copyInviteBtn" type="button">초대 문구+링크 복사</button>
           <button class="btn ghost small" id="closeRoomBtn" type="button">방 닫기</button>
         </div>
@@ -1398,9 +1403,9 @@ function updateScoreboard(){
   $("tagR").classList.toggle("hidden",mySide!==1);
   var banner="";
   if(s.phase==="waiting"){
-    banner=mode==="host"?"친구가 로비에서 입장하기를 기다리는 중…":
+    banner=mode==="host"?"초대 링크를 친구에게 보내세요":
            (mode==="local"||mode==="solo")?"준비하세요":
-           "혼자 하기를 누르거나 로비에서 방을 선택하세요";
+           "혼자 하기를 누르거나 방을 만들어 초대 링크를 보내세요";
   }else if(s.phase==="ready"){
     banner=(Math.floor(s.timer/5)%2===0)?"Ready? "+(s.server===0?s.names[0]:s.names[1])+" 서브":"";
   }else if(s.phase==="point"){
@@ -1425,11 +1430,17 @@ function roomTitleVal(){
 }
 
 /* ================= 네트워크 (PeerJS P2P + 로비 슬롯) ================= */
-var peer=null,peerOpen=false,mySlot=-1;
+/* peer = 내 본 연결(방장일 때는 초대 링크에 들어가는 방 주소 그 자체예요).
+   slotPeer = 로비 목록에 방을 올려 두는 보조 연결이라, 이게 실패해도
+   초대 링크로는 바로 입장할 수 있어요. 예전에는 슬롯을 잡아야만 방이
+   열려서, 연결 서버가 느리거나 막히면 슬롯을 하나씩 갈아타며 수십 초간
+   "만드는 중"에서 멈춰 보였어요. */
+var peer=null,peerOpen=false,mySlot=-1,slotPeer=null,slotClaiming=false,lobbyListed=false;
 var guestConn=null,guestInput={x:0,y:0,p:false},guestNick="",guestEdgePending=false,guestEdgeAim=null;
 var hostConn=null,lastSentInput="";
-var scanning=false,scanGen=0,roomsFound=[],pendingProbes={},claiming=false;
+var scanning=false,scanGen=0,roomsFound=[],pendingProbes={},pendingJoins={},claiming=false,claimGen=0,joining=false;
 var hostInfo=null,createdAt=0;
+var inviteRoomId=null,inviteState="none",inviteAutoTimer=null;
 
 function slotId(i){return SLOT_PREFIX+i}
 function peerAvailable(){return typeof Peer!=="undefined"}
@@ -1445,15 +1456,23 @@ function iceConfig(){
     {urls:"turn:eu-0.turn.peerjs.com:3478",username:"peerjs",credential:"peerjsp"}
   ]}};
 }
+function destroySlotPeer(){
+  if(slotPeer){try{slotPeer.destroy()}catch(e){}}
+  slotPeer=null;mySlot=-1;lobbyListed=false;
+}
 function destroyPeer(){
+  destroySlotPeer();
   if(peer){try{peer.destroy()}catch(e){}}
-  peer=null;peerOpen=false;mySlot=-1;guestConn=null;hostConn=null;
+  peer=null;peerOpen=false;guestConn=null;hostConn=null;
 }
 function handlePeerError(err){
   if(err&&err.type==="peer-unavailable"){
     var msg=String(err.message||"");
     Object.keys(pendingProbes).forEach(function(id){
       if(msg.indexOf(id)>=0){pendingProbes[id](null);delete pendingProbes[id]}
+    });
+    Object.keys(pendingJoins).forEach(function(id){
+      if(msg.indexOf(id)>=0){var f=pendingJoins[id];delete pendingJoins[id];f()}
     });
     return;
   }
@@ -1481,7 +1500,7 @@ function ensureGuestPeer(){
         clearInterval(iv);
         if(!peerOpen&&peer===waitingPeer&&mode!=="host")destroyPeer();
         reject(new Error("timeout"));
-      },8000);
+      },6000);
       return;
     }
     destroyPeer();
@@ -1492,7 +1511,7 @@ function ensureGuestPeer(){
       if(settled)return;settled=true;
       if(peer===p)destroyPeer();else{try{p.destroy()}catch(e){}}
       reject(new Error("timeout"));
-    },9000);
+    },6000);
     p.on("open",function(){
       /* 재연결로 다시 열릴 때도 peerOpen을 되살려요 */
       if(peer===p)peerOpen=true;
@@ -1554,7 +1573,8 @@ function loadPeerFallback(cb){
   })();
 }
 function scanLobby(manual){
-  if(scanning||claiming||mode!=="idle")return;
+  if(scanning||claiming||joining||mode!=="idle")return;
+  if(inviteState==="pending"||inviteState==="joining")return;
   if(!peerAvailable()){
     renderRooms(null,"온라인 연결 모듈을 불러오는 중이에요…");
     loadPeerFallback(function(ok){
@@ -1606,7 +1626,9 @@ function renderRooms(list,msg){
   if(mode==="host"&&hostInfo){
     box.appendChild(roomCard(hostInfo,true));
     var p=document.createElement("p");p.className="note";
-    p.textContent="친구가 링크로 들어오면 이 방이 로비 목록에 보여요. 친구가 선택해 입장하면 경기가 시작됩니다.";
+    p.textContent=lobbyListed
+      ?"초대 링크를 열면 친구가 이 방으로 바로 입장해요. 로비 목록에서도 이 방을 선택해 입장할 수 있어요."
+      :"초대 링크를 열면 친구가 이 방으로 바로 입장해요. (로비 목록 등록은 아직 안 됐지만 초대 링크는 그대로 동작해요)";
     box.appendChild(p);
     return;
   }
@@ -1616,7 +1638,7 @@ function renderRooms(list,msg){
   }
   if(!list||list.length===0){
     var e2=document.createElement("div");e2.className="empty";
-    e2.innerHTML="아직 열린 방이 없어요.<br>먼저 <b>방 만들고 로비에 열기</b>를 눌러 방을 열고, 게임초대 링크를 복사해 친구에게 보내세요.";
+    e2.innerHTML="아직 열린 방이 없어요.<br>먼저 <b>방 만들기</b>를 눌러 방을 열고, 방 안에서 초대 링크를 복사해 친구에게 보내세요.";
     box.appendChild(e2);
     return;
   }
@@ -1647,49 +1669,40 @@ function roomCard(room,mine){
 /* ---- 방 만들기 (호스트) ---- */
 function currentRoomInfo(){
   return{
-    t:"room",slot:mySlot,title:roomTitleVal(),host:myNick(),
+    t:"room",slot:mySlot,hostId:(peer&&peer.id)||null,title:roomTitleVal(),host:myNick(),
     target:parseInt($("targetSel").value,10)||15,speed:gameSpeed,
     status:guestConn?"playing":"waiting",createdAt:createdAt
   };
 }
-function tryClaimSlot(order,pos,deadline,lastErr){
+function tryClaimSlot(order,pos,deadline,netFails){
   return new Promise(function(resolve,reject){
-    if(pos>=order.length){
-      /* 모든 슬롯이 차 있으면 full, 그 외 오류면 마지막 오류로 실패 */
-      reject(lastErr&&lastErr.type!=="unavailable-id"?lastErr:new Error("full"));
-      return;
-    }
-    if(Date.now()>deadline){reject(lastErr||new Error("timeout"));return}
+    if(pos>=order.length){reject(new Error("full"));return}
+    if(Date.now()>deadline){reject(new Error("timeout"));return}
     var slot=order[pos];
     var p;
     try{p=new Peer(slotId(slot),iceConfig())}
     catch(e){reject(e);return}
     var settled=false,claimed=false;
-    if(pos>0)setStatus("방 여는 중… 다시 시도하고 있어요","wait");
-    /* 연결 서버가 응답하지 않으면 버튼이 영원히 멈추지 않도록 타임아웃 후 다음 슬롯으로 재시도 */
     var timer=setTimeout(function(){
       if(settled)return;settled=true;
       try{p.destroy()}catch(e){}
-      tryClaimSlot(order,pos+1,deadline,new Error("timeout")).then(resolve,reject);
-    },7000);
+      /* 연결 서버가 침묵하면 다른 슬롯도 마찬가지예요. 두 번만 확인하고
+         빨리 포기해요(방 자체는 초대 링크로 이미 열려 있어요). */
+      if(netFails>=1)reject(new Error("timeout"));
+      else tryClaimSlot(order,pos+1,deadline,netFails+1).then(resolve,reject);
+    },5000);
     p.on("open",function(){
       if(claimed){
-        /* 끊겼다가 재연결로 다시 열린 경우예요. 방을 없애면 안 돼요.
-           (예전에는 이 경우 방 피어를 스스로 파괴해서 방이 사라졌어요) */
-        if(peer===p){
-          peerOpen=true;
-          if(mode==="host"&&!guestConn)setStatus("방 열림 · 친구 입장 대기 중","wait");
-        }
+        if(slotPeer===p)lobbyListed=true; /* 재연결로 다시 열림 */
         return;
       }
       if(settled){try{p.destroy()}catch(e){}return}
       claimed=true;settled=true;clearTimeout(timer);
-      peer=p;peerOpen=true;mySlot=slot;
-      p.on("connection",onHostConnection);
+      slotPeer=p;mySlot=slot;lobbyListed=true;
+      p.on("connection",onSlotConnection);
       p.on("disconnected",function(){
-        if(peer===p)peerOpen=false;
-        if(peer===p&&mode==="host"&&!p.destroyed){
-          setStatus("로비 연결이 잠시 끊겼어요 · 다시 연결 중…","wait");
+        if(slotPeer===p&&mode==="host"&&!p.destroyed){
+          lobbyListed=false;
           try{p.reconnect()}catch(e){}
         }
       });
@@ -1697,25 +1710,20 @@ function tryClaimSlot(order,pos,deadline,lastErr){
     });
     p.on("error",function(err){
       if(claimed){
-        /* 방이 열린 뒤의 오류: 슬롯을 빼앗겼으면(오래 끊긴 사이 만료 등)
-           대기 중일 때만 방을 다시 열어요. 경기 중이면 데이터 연결은
-           살아 있으니 건드리지 않아요. */
-        if(err&&err.type==="unavailable-id"&&peer===p&&mode==="host"&&!guestConn){
-          reclaimRoom();
-        }else{
-          handlePeerError(err);
+        if(err&&err.type==="unavailable-id"&&slotPeer===p&&mode==="host"){
+          lobbyListed=false;destroySlotPeer();claimLobbySlot();
         }
         return;
       }
       if(settled)return;
       settled=true;clearTimeout(timer);
       try{p.destroy()}catch(e){}
-      /* 슬롯이 차 있으면 바로 다음 슬롯으로, 네트워크 오류면 잠깐 쉬었다가
-         재시도해요(서버를 두드리지 않도록) */
-      var delay=err&&err.type==="unavailable-id"?0:1200;
-      setTimeout(function(){
-        tryClaimSlot(order,pos+1,deadline,err).then(resolve,reject);
-      },delay);
+      if(err&&err.type==="unavailable-id"){
+        /* 슬롯이 차 있을 때만 다음 슬롯으로 넘어가요 */
+        tryClaimSlot(order,pos+1,deadline,netFails).then(resolve,reject);
+      }else{
+        reject(err||new Error("network"));
+      }
     });
   });
 }
@@ -1724,70 +1732,106 @@ function slotOrder(first){
   var start=first&&first>=1&&first<=SLOT_COUNT?first-1:Math.floor(Math.random()*SLOT_COUNT);
   return order.slice(start).concat(order.slice(0,start));
 }
-/* 방이 열린 뒤 연결이 오래 끊겨 슬롯이 만료됐을 때, 같은 방을 다시 열어요 */
-function reclaimRoom(){
-  if(mode!=="host"||claiming||guestConn)return;
-  claiming=true;
-  var prevSlot=mySlot;
-  setStatus("방 연결이 끊겨 다시 여는 중…","wait");
-  destroyPeer();
-  var order=slotOrder(prevSlot);
-  tryClaimSlot(order.concat(order),0,Date.now()+30000,null).then(function(){
-    claiming=false;
-    if(mode!=="host"){destroyPeer();scanLobby(false);return}
+/* 로비 목록 등록은 방을 연 뒤 뒤에서 조용히 시도해요. 실패해도
+   초대 링크 입장은 그대로 되므로 방 만들기를 막지 않아요. */
+function claimLobbySlot(){
+  if(mode!=="host"||slotClaiming||slotPeer)return;
+  slotClaiming=true;
+  tryClaimSlot(slotOrder(0),0,Date.now()+25000,0).then(function(){
+    slotClaiming=false;
+    if(mode!=="host"){destroySlotPeer();return}
     hostInfo=currentRoomInfo();
-    setStatus("방 열림 · 친구 입장 대기 중","wait");
-    renderRooms(null);updateScoreboard();
-    toast("방을 다시 열었어요. 친구가 로비에서 입장하면 돼요");
+    renderRooms(null);
   }).catch(function(){
-    claiming=false;
-    if(mode!=="host"){scanLobby(false);return}
-    setStatus("방 연결이 끊겼어요. 방을 닫고 다시 만들어 주세요","");
-    toast("방 연결이 끊겼어요. 방을 닫고 다시 만들어 주세요");
+    slotClaiming=false;
+    if(mode==="host")renderRooms(null);
+  });
+}
+function onSlotConnection(conn){
+  conn.on("data",function(data){
+    if(!data||!data.t)return;
+    if(data.t==="probe"){
+      hostInfo=currentRoomInfo();
+      try{conn.send(hostInfo)}catch(e){}
+      setTimeout(function(){try{conn.close()}catch(e){}},350);
+    }else if(data.t==="join"){
+      /* 옛 방식으로 슬롯에 직접 입장하려 하면 본 방 주소로 안내해요 */
+      try{conn.send({t:"redirect",hostId:peer&&peer.id})}catch(e){}
+      setTimeout(function(){try{conn.close()}catch(e){}},350);
+    }
   });
 }
 $("hostBtn").addEventListener("click",function(){
   ensureAudio();
-  if(claiming){toast("방을 여는 중이에요. 잠시만 기다려 주세요");return}
-  if(mode!=="idle"){toast("지금 경기/방에서 먼저 나가 주세요");return}
   var btn=this;
+  if(claiming){
+    /* 만드는 중 버튼을 다시 누르면 취소돼요. 영원히 잠기지 않아요. */
+    claimGen++;claiming=false;
+    btn.disabled=false;btn.textContent="방 만들기";
+    setStatus("방 만들기를 취소했어요","");
+    destroyPeer();scanLobby(true);
+    return;
+  }
+  if(mode!=="idle"){toast("지금 경기/방에서 먼저 나가 주세요");return}
   if(!peerAvailable()){
     btn.disabled=true;btn.textContent="연결 모듈 불러오는 중…";
     loadPeerFallback(function(ok){
-      btn.disabled=false;btn.textContent="방 만들고 로비에 열기";
+      btn.disabled=false;btn.textContent="방 만들기";
       if(ok)btn.click();else toast("온라인 연결 모듈을 불러오지 못했어요");
     });
     return;
   }
-  btn.disabled=true;btn.textContent="로비에 방 여는 중…";
-  setStatus("방 여는 중…","wait");
-  claiming=true; /* 여는 동안 로비 스캔·다른 모드 시작이 끼어들지 않게 */
-  scanGen++;scanning=false; /* 진행 중인 로비 스캔 취소 (방 만들기를 방해하지 않도록) */
-  destroyPeer();
-  var order=slotOrder(0);
-  /* 슬롯을 한 바퀴 돌아도 안 되면 한 번 더 재시도 (최대 약 30초) */
-  tryClaimSlot(order.concat(order),0,Date.now()+30000,null).then(function(){
+  /* 방 주소는 내 본 연결의 아이디예요. 로비를 불러올 때 이미 연결돼
+     있으면 그 연결을 그대로 써서 방이 바로 열리고, 초대 링크에 이
+     주소가 들어가 친구가 링크만으로 바로 입장해요. */
+  claiming=true;
+  var gen=++claimGen,startedAt=Date.now();
+  scanGen++;scanning=false; /* 진행 중인 로비 스캔이 방 만들기를 방해하지 않게 */
+  function progress(){
+    var sec=Math.max(1,Math.round((Date.now()-startedAt)/1000));
+    btn.textContent="방 만드는 중… ("+sec+"초) · 눌러서 취소";
+    setStatus("연결 서버에 붙는 중이에요… ("+sec+"초)","wait");
+  }
+  progress();
+  var iv=setInterval(progress,500);
+  function done(){clearInterval(iv)}
+  ensureGuestPeer().catch(function(){
+    if(gen!==claimGen)throw new Error("cancelled");
+    return ensureGuestPeer(); /* 죽은 연결을 버리고 한 번만 새로 시도 */
+  }).then(function(){
+    done();
+    if(gen!==claimGen)return; /* 취소됨 */
     claiming=false;
     mode="host";mySide=0;createdAt=Date.now();
+    peer.on("connection",onHostConnection);
+    peer.on("error",function(err){
+      if(mode==="host"&&err&&err.type==="unavailable-id"&&!guestConn){
+        setStatus("방 연결이 만료됐어요. 방을 닫고 다시 만들어 주세요","");
+        toast("방 연결이 만료됐어요. 방을 닫고 다시 만들어 주세요");
+      }
+    });
     hostInfo=currentRoomInfo();
     resetWaiting();
     G.names=[myNick(),"상대 고릴라"];
     G.target=hostInfo.target;
     $("inviteTitle").textContent=hostInfo.title;
+    $("inviteLinkText").textContent=currentInviteUrl();
     $("inviteBox").classList.remove("hidden");
     $("nick").disabled=true;$("roomTitle").disabled=true;$("targetSel").disabled=true;
-    btn.textContent="로비에 방이 열려 있어요";
-    setStatus("방 열림 · 친구 입장 대기 중","wait");
+    btn.disabled=true;btn.textContent="방이 열려 있어요";
+    setStatus("방 열림 · 초대 링크로 친구 입장 대기 중","wait");
     renderRooms(null);updateScoreboard();
     blurGameFocus();
-    toast("방이 로비에 열렸어요. 게임초대 링크를 복사해 친구에게 보내세요");
+    toast("방이 열렸어요. 아래 초대 링크를 복사해 친구에게 보내세요");
+    claimLobbySlot(); /* 로비 목록 등록은 뒤에서 조용히 */
   }).catch(function(err){
+    done();
+    if(gen!==claimGen||(err&&err.message==="cancelled"))return;
     claiming=false;
-    btn.disabled=false;btn.textContent="방 만들고 로비에 열기";
-    if(err&&err.message==="full")toast("지금 로비가 가득 찼어요. 잠시 뒤 다시 시도해 주세요");
-    else toast("연결 서버에 닿지 못해 방을 열지 못했어요. 잠시 뒤 다시 눌러 주세요");
-    setStatus("방 열기 실패","");
-    scanLobby(false);
+    btn.disabled=false;btn.textContent="방 만들기";
+    toast("연결 서버에 닿지 못해 방을 열지 못했어요");
+    setStatus("방 열기 실패 · 광고 차단·VPN 확인 후 다시 눌러 주세요","");
+    scanLobby(true);
   });
 });
 function onHostConnection(conn){
@@ -1844,7 +1888,7 @@ function onGuestLeave(){
   G.names=[myNick(),"상대 고릴라"];
   hostInfo=currentRoomInfo();
   setStatus("상대가 나갔어요 · 방은 다시 열려 있어요","wait");
-  toast("상대가 나갔어요. 방은 로비에 다시 열려 있어요");
+  toast("상대가 나갔어요. 초대 링크로 다시 들어올 수 있어요");
   renderRooms(null);updateScoreboard();
 }
 function closeRoom(){
@@ -1853,13 +1897,18 @@ function closeRoom(){
   resetWaiting();
   G.names=["왼쪽 고릴라","오른쪽 고릴라"];
   $("inviteBox").classList.add("hidden");
+  $("inviteLinkText").textContent="";
   $("nick").disabled=false;$("roomTitle").disabled=false;$("targetSel").disabled=false;
-  var btn=$("hostBtn");btn.disabled=false;btn.textContent="방 만들고 로비에 열기";
+  var btn=$("hostBtn");btn.disabled=false;btn.textContent="방 만들기";
   updateScoreboard();
   scanLobby(true);
 }
 $("closeRoomBtn").addEventListener("click",function(){closeRoom();toast("방을 닫았어요")});
 var INVITE_URL="https://bjbj9857-sys.github.io/lightning-volleyball-online/";
+function currentInviteUrl(){
+  if(mode!=="host"||!peer||!peer.id)return null;
+  return INVITE_URL+"?room="+encodeURIComponent(peer.id);
+}
 function copyText(text,okMsg){
   function done(){toast(okMsg)}
   function fail(){toast("복사가 막혔어요. 링크를 길게 눌러 복사해 주세요")}
@@ -1879,34 +1928,67 @@ function fallbackCopy(text){
   return ok;
 }
 function copyInviteLink(){
-  copyText(INVITE_URL,"게임초대 링크를 복사했어요. 친구에게 보내세요");
+  var url=currentInviteUrl();
+  if(!url){
+    toast("먼저 방을 만들어 주세요. 방 안에서 바로 입장되는 초대 링크를 복사할 수 있어요");
+    $("hostBtn").focus();
+    return;
+  }
+  copyText(url,"초대 링크를 복사했어요. 친구가 열면 바로 내 방으로 입장해요");
 }
 $("copyLinkBtn").addEventListener("click",copyInviteLink);
 $("copyLinkBtnLobby").addEventListener("click",copyInviteLink);
 $("copyInviteBtn").addEventListener("click",function(){
-  var text="밤티고릴라배구 하자! 내가 로비에 \""+roomTitleVal()+"\" 방을 열어놨어. 이 링크로 들어와서 로비 목록에서 방을 선택해 입장해줘.\n"+INVITE_URL;
+  var url=currentInviteUrl();
+  if(!url){copyInviteLink();return}
+  var text="밤티고릴라배구 하자! 이 링크를 열면 바로 내 방으로 입장돼.\n"+url;
   copyText(text,"초대 문구와 링크를 복사했어요");
 });
 
 /* ---- 방 입장 (게스트) ---- */
 function joinRoom(room){
+  joinById(room.hostId||slotId(room.slot),room.title);
+}
+function joinById(hostId,title){
   ensureAudio();
   if(claiming){toast("방을 여는 중이에요. 잠시만 기다려 주세요");return}
-  if(mode!=="idle")return;
-  setStatus("“"+room.title+"” 방에 입장하는 중…","wait");
+  if(joining||mode!=="idle"||!hostId)return;
+  joining=true;
+  var isInvite=inviteState==="pending"||inviteState==="joining";
+  if(isInvite)inviteState="joining";
+  setStatus("“"+(title||"초대받은 방")+"”에 입장하는 중…","wait");
+  function fail(msg){
+    joining=false;
+    if(isInvite){
+      inviteState="failed";
+      $("inviteJoinBox").classList.remove("hidden");
+    }
+    if(msg)toast(msg);
+    scanLobby(true);
+  }
   ensureGuestPeer().then(function(){
-    var conn=peer.connect(slotId(room.slot),{reliable:true});
-    var joined=false;
+    if(mode!=="idle"){joining=false;return}
+    var conn=peer.connect(hostId,{reliable:true});
+    var joined=false,finished=false;
     var timer=setTimeout(function(){
-      if(!joined){try{conn.close()}catch(e){}toast("입장이 오래 걸려요. 로비를 새로고침해 주세요");scanLobby(true)}
+      if(!joined&&!finished){finished=true;try{conn.close()}catch(e){}fail("입장이 오래 걸려요. 방장이 방을 열어 둔 상태인지 확인하고 다시 눌러 주세요")}
     },9000);
+    pendingJoins[hostId]=function(){
+      if(!joined&&!finished){
+        finished=true;clearTimeout(timer);
+        fail("방을 찾지 못했어요. 방장이 방을 닫았거나 연결이 끊겼을 수 있어요");
+      }
+    };
     conn.on("open",function(){
-      conn.send({t:"join",nick:myNick()});
+      var nick=$("nick").value.trim()||"친구";
+      conn.send({t:"join",nick:nick});
     });
     conn.on("data",function(data){
       if(!data||!data.t)return;
       if(data.t==="welcome"){
-        joined=true;clearTimeout(timer);
+        joined=true;finished=true;clearTimeout(timer);delete pendingJoins[hostId];
+        joining=false;
+        if(isInvite){inviteState="joined";$("inviteJoinBox").classList.add("hidden")}
         mode="guest";mySide=1;hostConn=conn;
         blurGameFocus(); /* 입장 버튼 포커스를 풀어 스페이스바가 다시 누르지 않게 */
         netPrev=null;netCur=null;lastSentInput="";
@@ -1916,11 +1998,15 @@ function joinRoom(room){
         toast("입장했어요. 오른쪽 고릴라가 당신이고, 세게치기는 스페이스바예요");
         scrollToCourt();
         updateScoreboard();inputChanged();
-      }else if(data.t==="full"){
-        clearTimeout(timer);
-        toast("방이 이미 가득 찼어요. 다른 방을 선택해 주세요");
+      }else if(data.t==="redirect"&&data.hostId){
+        finished=true;clearTimeout(timer);delete pendingJoins[hostId];
+        joining=false;
         try{conn.close()}catch(e){}
-        scanLobby(true);
+        joinById(data.hostId,title);
+      }else if(data.t==="full"){
+        finished=true;clearTimeout(timer);delete pendingJoins[hostId];
+        try{conn.close()}catch(e){}
+        fail("방이 이미 가득 찼어요. 다른 방을 선택해 주세요");
       }else if(data.t==="state"&&mode==="guest"){
         netPrev=netCur;netCur=data.state;netCurAt=performance.now();
         if(data.state.speed&&data.state.speed!==gameSpeed)applySpeed(data.state.speed);
@@ -1935,14 +2021,19 @@ function joinRoom(room){
         setStatus("방장이 나가서 방이 닫혔어요","");
         toast("방장이 나가서 방이 닫혔어요");
         updateScoreboard();scanLobby(true);
+      }else if(!joined&&!finished){
+        finished=true;clearTimeout(timer);delete pendingJoins[hostId];
+        fail("입장하지 못했어요. 다시 눌러 주세요");
       }
     });
     conn.on("error",function(){
-      if(!joined){clearTimeout(timer);toast("입장하지 못했어요. 로비를 새로고침해 주세요");scanLobby(true)}
+      if(!joined&&!finished){
+        finished=true;clearTimeout(timer);delete pendingJoins[hostId];
+        fail("입장하지 못했어요. 다시 눌러 주세요");
+      }
     });
   }).catch(function(){
-    toast("로비에 연결하지 못했어요");
-    scanLobby(true);
+    fail("연결 서버에 닿지 못했어요. 잠시 뒤 다시 눌러 주세요");
   });
 }
 function serializeState(){
@@ -2019,7 +2110,7 @@ $("localBtn").addEventListener("click",function(){
 
 /* ---- 공통 버튼 ---- */
 $("refreshBtn").addEventListener("click",function(){
-  if(mode==="host"){toast("내 방은 로비에 열려 있어요");return}
+  if(mode==="host"){toast("내 방이 열려 있어요. 초대 링크를 보내세요");return}
   if(mode!=="idle"){toast("경기 중에는 로비를 새로고침할 수 없어요");return}
   scanLobby(true);
 });
@@ -2118,7 +2209,31 @@ setInterval(function(){
 
 requestAnimationFrame(render);
 updateScoreboard();
-scanLobby(false);
+(function initInvite(){
+  var m=/[?&#]room=([A-Za-z0-9-]{1,64})/.exec(location.search+location.hash);
+  if(m){
+    inviteRoomId=/^\d{1,2}$/.test(m[1])?slotId(parseInt(m[1],10)):m[1];
+    inviteState="pending";
+    $("inviteJoinBox").classList.remove("hidden");
+    renderRooms(null,"초대받은 방에 입장 준비 중이에요…");
+    setStatus("초대 링크로 왔어요 · 잠시 뒤 바로 입장해요","wait");
+    /* 닉네임을 입력하기 시작하면 자동 입장을 멈추고 버튼을 기다려요 */
+    $("nick").addEventListener("focus",function(){
+      if(inviteAutoTimer){clearTimeout(inviteAutoTimer);inviteAutoTimer=null;
+        setStatus("닉네임을 입력하고 “초대받은 방 바로 입장”을 눌러 주세요","wait");}
+    });
+    inviteAutoTimer=setTimeout(function(){
+      inviteAutoTimer=null;
+      joinById(inviteRoomId,"초대받은 방");
+    },1500);
+  }else{
+    scanLobby(false);
+  }
+})();
+$("inviteJoinBtn").addEventListener("click",function(){
+  if(inviteAutoTimer){clearTimeout(inviteAutoTimer);inviteAutoTimer=null}
+  if(inviteRoomId)joinById(inviteRoomId,"초대받은 방");
+});
 setInterval(function(){
   if(mode==="idle"&&!document.hidden)scanLobby(false);
 },20000);
