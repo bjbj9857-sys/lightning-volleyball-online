@@ -239,7 +239,7 @@
 
         <p class="keys" id="keysHelp">
           <b>조작</b> · 이동 <kbd>←</kbd><kbd>→</kbd> 또는 <kbd>D</kbd><kbd>G</kbd> · 점프 <kbd>↑</kbd> 또는 <kbd>R</kbd> ·
-          아래 <kbd>↓</kbd> 또는 <kbd>V</kbd> · 세게치기 <kbd>Space</kbd> (혼자 하기) 또는 <kbd>Enter</kbd>·<kbd>Z</kbd><br>
+          아래 <kbd>↓</kbd> 또는 <kbd>V</kbd> · 세게치기 <kbd>Space</kbd> (혼자 하기·온라인 대전 모두 각자 자기 PC에서) 또는 <kbd>Enter</kbd>·<kbd>Z</kbd><br>
           공은 몸에 닿으면 자동으로 튕겨요. <b>땅에서 ↑와 세게치기를 같이 누르면</b> 점프하면서 바로 스윙해요.
           ↑를 계속 누른 채 공이 닿으면 위로 쳐지고, 닿는 순간 누르고 있는 방향키로 각도가 정해져요.
           땅에서 ←/→ + 세게치기는 다이빙이에요.
@@ -264,7 +264,7 @@
 
     <aside class="card" aria-label="로비">
       <h2>로비</h2>
-      <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 로비에 공개 방으로 열리고, 초대 링크로 들어온 친구가 목록에서 선택해 입장해요.</p>
+      <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 로비에 공개 방으로 열리고, 초대 링크로 들어온 친구가 목록에서 선택해 입장해요. 온라인 대전에서는 각자 자기 PC에서 <b>방향키 + 스페이스바(세게치기)</b>로 조작해요.</p>
 
       <button class="btn yellow wide" id="soloBtn" type="button">혼자 하기 · AI와 대전</button>
       <p class="note" id="soloNote">바로 시작해요. 왼쪽 고릴라가 당신이고, 오른쪽은 원본 방식대로 움직이는 AI예요. 혼자 할 때는 <b>방향키 + 스페이스바(세게치기)</b>로 조작하세요.</p>
@@ -315,7 +315,7 @@
         경기 중에는 방장 화면(탭)을 열어 둔 상태로 플레이해 주세요. 방장이 나가면 방이 닫혀요.
       </p>
       <button class="btn ghost wide" id="localBtn" type="button">같은 키보드로 2인 플레이</button>
-      <p class="note" id="localNote">한 화면에서 왼쪽은 <b>D·R·G·V + Z</b>, 오른쪽은 <b>방향키 + Enter</b>로 조작해요.</p>
+      <p class="note" id="localNote">한 화면에서 왼쪽은 <b>D·R·G·V + Z</b>, 오른쪽은 <b>방향키 + Enter</b>로 조작해요. 한 키보드를 나눠 쓰므로 이 모드에서는 스페이스바를 쓰지 않아요.</p>
     </aside>
   </div>
 </div>
@@ -385,27 +385,59 @@ function consumeEdges(){
   clearEdgeLatches();
   return e;
 }
-function isFormTarget(e){
-  var t=e.target; return t&&(t.tagName==="INPUT"||t.tagName==="SELECT"||t.tagName==="TEXTAREA");
+/* 스페이스바 세게치기를 쓰는 모드: 혼자 하기 + 온라인 대전(방장·게스트 각자 자기 PC).
+   같은 키보드 2인(local)은 키를 나눠 써야 해서 제외해요. */
+function spaceHitMode(){return mode==="solo"||mode==="host"||mode==="guest"}
+function isTextTarget(e){
+  /* 닉네임·방 제목을 입력 중일 때만 스페이스바·방향키를 글자 입력에 양보해요 */
+  var t=e.target;
+  return t&&(t.tagName==="TEXTAREA"||t.isContentEditable||
+    (t.tagName==="INPUT"&&!/^(button|submit|reset|checkbox|radio)$/.test(t.type||"text")));
+}
+function isSelectTarget(e){
+  var t=e.target; return t&&t.tagName==="SELECT";
 }
 var GAME_KEYS=["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter","NumpadEnter","Space","KeyD","KeyG","KeyR","KeyV","KeyF","KeyZ"];
+/* 스페이스바가 페이지 스크롤이나 포커스된 버튼 누르기로 새지 않게
+   keydown·keyup·keypress 기본 동작을 캡처 단계에서 모두 막아요.
+   (버튼 활성화는 keyup에서 일어나므로 keyup 차단이 핵심이에요) */
+function blockGameKeyDefault(e){
+  if(isTextTarget(e))return false;
+  if(isSelectTarget(e)&&mode==="idle")return false; /* 로비에서 승리 점수 선택은 키보드로도 가능하게 */
+  if(GAME_KEYS.indexOf(e.code)<0)return false;
+  e.preventDefault();
+  e.stopPropagation();
+  return true;
+}
+function blurGameFocus(){
+  var a=document.activeElement;
+  if(a&&a!==document.body&&typeof a.blur==="function")a.blur();
+}
 document.addEventListener("keydown",function(e){
-  if(isFormTarget(e))return;
-  if(GAME_KEYS.indexOf(e.code)>=0)e.preventDefault();
+  if(isTextTarget(e))return;
+  if(isSelectTarget(e)&&mode==="idle")return;
+  blockGameKeyDefault(e);
   if(!e.repeat){
     if(e.code==="KeyZ")edgeLatch.left=true;
     if(e.code==="Enter"||e.code==="NumpadEnter")edgeLatch.arrow=true;
-    /* 혼자 하기에서는 스페이스바가 세게치기예요 */
-    if(e.code==="Space"&&mode==="solo")edgeLatch.arrow=true;
+    /* 혼자 하기·온라인 대전에서는 각자 자기 PC의 스페이스바가 세게치기예요 */
+    if(e.code==="Space"&&spaceHitMode())edgeLatch.arrow=true;
   }
   if(!keys[e.code]){keys[e.code]=true;inputChanged();}
   else if(!e.repeat&&(e.code==="KeyZ"||e.code==="Enter"||e.code==="NumpadEnter"||e.code==="Space"))inputChanged();
-});
+},true);
+document.addEventListener("keypress",function(e){blockGameKeyDefault(e)},true);
 document.addEventListener("keyup",function(e){
-  if(isFormTarget(e))return;
-  /* 포커스된 버튼이 스페이스바로 다시 눌리지 않게 막아요 */
-  if(e.code==="Space"&&mode==="solo")e.preventDefault();
+  /* 모드와 무관하게 항상 막아요: 포커스된 버튼이 스페이스바를 떼는 순간
+     다시 눌리거나 페이지가 스크롤되는 일을 없애요 */
+  blockGameKeyDefault(e);
   if(keys[e.code]){keys[e.code]=false;inputChanged();}
+},true);
+/* 게임 중 버튼을 누른 뒤에는 포커스를 풀어 스페이스바·엔터가 그 버튼을 다시 누르지 않게 해요 */
+document.addEventListener("click",function(e){
+  if(mode==="idle")return;
+  var b=e.target&&e.target.closest?e.target.closest("button"):null;
+  if(b)b.blur();
 });
 window.addEventListener("blur",function(){
   keys={};for(var k in touch)touch[k]=false;
@@ -424,7 +456,7 @@ function inputArrowSet(){
   return{
     x:keys.ArrowLeft?-1:(keys.ArrowRight?1:0),
     y:keys.ArrowUp?-1:(keys.ArrowDown?1:0),
-    p:!!(keys.Enter||keys.NumpadEnter||(mode==="solo"&&keys.Space)),edge:false
+    p:!!(keys.Enter||keys.NumpadEnter||(spaceHitMode()&&keys.Space)),edge:false
   };
 }
 function inputTouch(){
@@ -1394,6 +1426,7 @@ $("hostBtn").addEventListener("click",function(){
     btn.textContent="로비에 방이 열려 있어요";
     setStatus("방 열림 · 친구 입장 대기 중","wait");
     renderRooms(null);updateScoreboard();
+    blurGameFocus();
     toast("방이 로비에 열렸어요. 게임초대 링크를 복사해 친구에게 보내세요");
   }).catch(function(err){
     btn.disabled=false;btn.textContent="방 만들고 로비에 열기";
@@ -1423,7 +1456,8 @@ function onHostConnection(conn){
       resetMatch(currentRoomInfo().target);
       hostInfo=currentRoomInfo();
       try{conn.send({t:"welcome",target:G.target,names:G.names})}catch(e){}
-      setStatus(guestNick+" 님이 입장했어요 · 경기 시작!","on");
+      blurGameFocus();
+      setStatus(guestNick+" 님이 입장했어요 · 경기 시작! 세게치기는 스페이스바예요","on");
       toast(guestNick+" 님이 입장했어요. 경기 시작!");
       scrollToCourt();
       renderRooms(null);updateScoreboard();
@@ -1508,10 +1542,11 @@ function joinRoom(room){
       if(data.t==="welcome"){
         joined=true;clearTimeout(timer);
         mode="guest";mySide=1;hostConn=conn;
+        blurGameFocus(); /* 입장 버튼 포커스를 풀어 스페이스바가 다시 누르지 않게 */
         netPrev=null;netCur=null;lastSentInput="";
         G.target=data.target;G.names=data.names;
         setStatus("입장 완료 · 경기 시작!","on");
-        toast("입장했어요. 오른쪽 고릴라가 당신이에요");
+        toast("입장했어요. 오른쪽 고릴라가 당신이고, 세게치기는 스페이스바예요");
         scrollToCourt();
         updateScoreboard();inputChanged();
       }else if(data.t==="full"){
@@ -1579,7 +1614,7 @@ $("soloBtn").addEventListener("click",function(){
   G.names=[myNick(),"AI 고릴라"];
   resetMatch(parseInt($("targetSel").value,10)||15);
   this.textContent="혼자 하기 종료";
-  this.blur(); /* 스페이스바 세게치기가 이 버튼을 다시 누르지 않도록 */
+  blurGameFocus(); /* 스페이스바 세게치기가 이 버튼을 다시 누르지 않도록 */
   setStatus("AI와 대전 중 · 세게치기는 스페이스바예요","on");
   scrollToCourt();
   renderRooms(null,"혼자 하기 중에는 로비를 볼 수 없어요.");
@@ -1602,6 +1637,7 @@ $("localBtn").addEventListener("click",function(){
   G.names=["왼쪽 고릴라","오른쪽 고릴라"];
   resetMatch(parseInt($("targetSel").value,10)||15);
   this.textContent="로컬 2인 종료";
+  blurGameFocus();
   setStatus("같은 키보드 2인 플레이 중","on");
   scrollToCourt();
   renderRooms(null,"로컬 플레이 중에는 로비를 볼 수 없어요.");
@@ -1629,6 +1665,7 @@ $("leaveBtn").addEventListener("click",function(){
   }
 });
 $("rematchBtn").addEventListener("click",function(){
+  blurGameFocus();
   if(mode==="host"||mode==="local"||mode==="solo"){
     if(mode==="solo")G.names=[myNick(),"AI 고릴라"];
     resetMatch(G.target);updateScoreboard();
