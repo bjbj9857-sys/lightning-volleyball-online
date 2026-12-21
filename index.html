@@ -242,15 +242,15 @@
           아래 <kbd>↓</kbd> 또는 <kbd>V</kbd> · 세게치기 <kbd>Space</kbd> (혼자 하기·온라인 대전 모두 각자 자기 PC에서) 또는 <kbd>Enter</kbd>·<kbd>Z</kbd><br>
           공은 몸에 닿으면 자동으로 튕겨요. <b>대각선 방향키(↑+←/→, ↓+←/→)를 누른 채 스페이스바를 누르면</b> 그 각도로 세게 쳐져요.
           뒤쪽 대각선(위+뒤, 아래+뒤)도 마찬가지예요. <b>←/→만 누르고 치면 대각선이 아니라 빠른 수평 강타</b>로 나가고,
-          ↑/↓만 누르면 위/아래로만 쳐져요. 대각선은 세게치기를 누르는 순간 가로·세로 방향키를 함께 누르고 있어야 해요.
-          키보드에서 세 키 동시 입력이 안 되면 방향키 없이 스페이스바를 먼저 누른 뒤 바로 대각선 방향키를 누르거나, <kbd>Enter</kbd>·<kbd>Z</kbd>로 쳐보세요.
-          땅에서 ↑와 세게치기를 같이 누르면 점프하면서 바로 스윙하고, 땅에서 ↓ 없이 ←/→ + 세게치기는 다이빙이에요.
+          ↑/↓만 누르면 위/아래로만 쳐져요. 세 키를 누르는 순서가 조금 어긋나도 돼요: 스페이스바를 먼저 누르고
+          바로 대각선 방향키를 눌러도, 대각선을 누르다 ↑/↓가 먼저 떨어져도 대각선으로 쳐져요.
+          땅에서 ↑와 세게치기를 같이 누르면 점프하면서 바로 스윙하고, 땅에서 ↑/↓ 없이 ←/→ + 세게치기는 다이빙이에요.
         </p>
       </section>
 
       <section class="card skills" aria-label="스파이크 기술">
         <h2>원본 그대로, 여섯 가지 스파이크</h2>
-        <p class="sub">점프한 뒤 방향키를 누른 상태에서 세게치기를 누르면, 누른 방향 각도로 날아가요. 앞쪽 대각선뿐 아니라 뒤쪽 대각선(위+뒤, 아래+뒤)도 같은 방식으로 쳐져요. ←/→만 누르고 치면 대각선이 아니라 수평으로만 나가고, 대각선은 세게치기를 누르는 순간 가로·세로 방향키를 함께 누르고 있어야 해요. 세게치기를 누른 뒤 방향키를 떼어도 그 각도는 유지돼요. 위·아래 강타의 세로 속도는 들어온 공 속도의 두 배(최소 30)예요.</p>
+        <p class="sub">점프한 뒤 방향키를 누른 상태에서 세게치기를 누르면, 누른 방향 각도로 날아가요. 앞쪽 대각선뿐 아니라 뒤쪽 대각선(위+뒤, 아래+뒤)도 같은 방식으로 쳐져요. ←/→만 누르고 치면 대각선이 아니라 수평으로만 나가요. 세 키를 누르는 순서가 조금 어긋나 스페이스바가 먼저 들어가도, 바로 이어서 대각선 방향키를 누르면 대각선으로 쳐지고, 세게치기를 누른 뒤 방향키를 떼어도 그 각도는 유지돼요. 위·아래 강타의 세로 속도는 들어온 공 속도의 두 배(최소 30)예요.</p>
         <div class="skillgrid">
           <div class="skill"><b>수평 강타</b><div class="cmd">세게치기만</div><p>가로 속도 10, 세로 속도 0으로 쭉 날아가요. 중력 때문에 조금씩 떨어져요.</p></div>
           <div class="skill"><b>빠른 수평 강타</b><div class="cmd">← 또는 → + 세게치기</div><p>가로 속도가 두 배인 20이 돼요. 어느 쪽 방향키든 상대 쪽으로 날아가요.</p></div>
@@ -396,19 +396,50 @@ function consumeEdges(){
   clearEdgeLatches();
   return e;
 }
-/* 각도는 세게치기를 누르는 순간 실제로 누르고 있는 방향키만으로 정해요.
-   점프하려고 눌렀던 ↑나 직전에 눌렀던 대각선을 기억해 합치면, ←/→만
-   누르고 쳐도 대각선으로 나가 버리기 때문이에요. 그래서 ←/→만 누르면
-   수평(빠른 수평 강타), ↑/↓만 누르면 위/아래, 가로·세로를 함께 누르고
-   있을 때만 대각선이에요. */
-function composeAim(name){
-  var inp;
-  if(mode==="local"){ /* 같은 키보드 2인: 각자 자기 키 세트만 봐요 */
-    inp=name==="arrow"?inputArrowSet():mergeInput(inputLeftSet(),inputTouch());
-  }else{ /* 혼자 하기·온라인: 두 키 세트와 터치를 모두 내 입력으로 봐요 */
-    inp=myInput();
+/* 각도 판정: 가로·세로를 함께 누르고 있을 때만 대각선이고, ←/→만
+   누르면 수평(빠른 수평 강타), ↑/↓만 누르면 위/아래예요. 다만 세 키를
+   동시에 누르면 키보드가 입력을 씹어 ↑/↓가 먼저 떨어진 것처럼 보이거나
+   스페이스바가 한 박자 늦게 들어오는 일이 잦아요. 그래서 대각선을
+   누르고 있던 기록을 아주 짧게(0.16초)만 기억해요: 대각선을 누르다
+   세로 방향키가 떨어진 직후에 세게치기가 들어오면 대각선으로 치고,
+   대각선을 누른 적이 없거나 0.16초 넘게 지난 뒤 ←/→만 누르고 치면
+   수평으로 나가요. 점프하려고 ↑만 눌렀던 기록은 대각선이 아니므로
+   기억하지 않아요. */
+var AIM_MEMORY_MS=160;
+var aimHistory={
+  mine:{x:0,y:0,at:0,curX:0,curY:0},
+  arrow:{x:0,y:0,at:0,curX:0,curY:0},
+  left:{x:0,y:0,at:0,curX:0,curY:0}
+};
+function noteAimScope(scope,inp){
+  var h=aimHistory[scope],now=performance.now();
+  if(inp.x!==0&&inp.y!==0){
+    h.x=inp.x;h.y=inp.y;h.at=now; /* 대각선을 누르고 있는 동안 계속 갱신 */
+  }else if(h.curX!==0&&h.curY!==0){
+    h.x=h.curX;h.y=h.curY;h.at=now; /* 대각선이 풀린 순간부터 0.16초 */
   }
-  return{x:inp.x,y:inp.y};
+  h.curX=inp.x;h.curY=inp.y;
+}
+function updateAimHistory(){
+  noteAimScope("mine",myInput());
+  noteAimScope("arrow",inputArrowSet());
+  noteAimScope("left",mergeInput(inputLeftSet(),inputTouch()));
+}
+function composeAim(name){
+  var inp,scope;
+  if(mode==="local"){ /* 같은 키보드 2인: 각자 자기 키 세트만 봐요 */
+    if(name==="arrow"){inp=inputArrowSet();scope="arrow"}
+    else{inp=mergeInput(inputLeftSet(),inputTouch());scope="left"}
+  }else{ /* 혼자 하기·온라인: 두 키 세트와 터치를 모두 내 입력으로 봐요 */
+    inp=myInput();scope="mine";
+  }
+  if(inp.x!==0&&inp.y!==0)return{x:inp.x,y:inp.y}; /* 지금 대각선 */
+  var h=aimHistory[scope];
+  if(h.x!==0&&h.y!==0&&performance.now()-h.at<=AIM_MEMORY_MS&&
+     (inp.x===0||inp.x===h.x)&&(inp.y===0||inp.y===h.y)){
+    return{x:h.x,y:h.y}; /* 방금까지 누르고 있던 대각선 */
+  }
+  return{x:inp.x,y:inp.y}; /* ←/→만이면 수평, ↑/↓만이면 위/아래 */
 }
 /* 스페이스바 세게치기를 쓰는 모드: 혼자 하기 + 온라인 대전(방장·게스트 각자 자기 PC).
    같은 키보드 2인(local)은 키를 나눠 써야 해서 제외해요. */
@@ -444,6 +475,7 @@ document.addEventListener("keydown",function(e){
   blockGameKeyDefault(e);
   var changed=!keys[e.code];
   keys[e.code]=true;
+  updateAimHistory();
   var edgeSet=null;
   if(!e.repeat){
     if(e.code==="KeyZ")edgeSet="left";
@@ -462,7 +494,7 @@ document.addEventListener("keyup",function(e){
   /* 모드와 무관하게 항상 막아요: 포커스된 버튼이 스페이스바를 떼는 순간
      다시 눌리거나 페이지가 스크롤되는 일을 없애요 */
   blockGameKeyDefault(e);
-  if(keys[e.code]){keys[e.code]=false;inputChanged();}
+  if(keys[e.code]){keys[e.code]=false;updateAimHistory();inputChanged();}
 },true);
 /* 게임 중 버튼을 누른 뒤에는 포커스를 풀어 스페이스바·엔터가 그 버튼을 다시 누르지 않게 해요 */
 document.addEventListener("click",function(e){
@@ -472,6 +504,7 @@ document.addEventListener("click",function(e){
 });
 window.addEventListener("blur",function(){
   keys={};for(var k in touch)touch[k]=false;
+  for(var s in aimHistory){aimHistory[s].x=0;aimHistory[s].y=0;aimHistory[s].at=0;aimHistory[s].curX=0;aimHistory[s].curY=0}
   clearEdgeLatches();syncTouchBtns();inputChanged();
 });
 
@@ -542,12 +575,13 @@ touchBtns.forEach(function(b){
     try{b.setPointerCapture(e.pointerId)}catch(err){}
     var isEdge=name==="hit"&&!touch.hit;
     touch[name]=true;
+    updateAimHistory();
     if(isEdge){edgeLatch.touch=true;edgeAim.touch=composeAim("touch")}
     syncTouchBtns();inputChanged();ensureAudio();
   }
   function off(e){
     e.preventDefault();
-    if(touch[name]){touch[name]=false;syncTouchBtns();inputChanged();}
+    if(touch[name]){touch[name]=false;updateAimHistory();syncTouchBtns();inputChanged();}
   }
   b.addEventListener("pointerdown",on);
   b.addEventListener("pointerup",off);
@@ -624,12 +658,14 @@ function stepBallWorld(){
   return false;
 }
 
-/* 스윙 각도는 세게치기를 누른 순간 확정해요. 그 순간 누르고 있던
-   방향키 조합 그대로예요: ←/→만이면 수평, ↑/↓만이면 위/아래,
-   가로·세로를 함께 누르고 있을 때만 대각선이에요. 점프하려고 눌렀던
-   ↑ 같은 직전 입력은 합치지 않아요. 누른 뒤 방향키를 떼어도 확정된
-   각도는 공에 닿을 때까지 유지돼요. 스냅샷(input.aimX/Y)이 없으면
-   (옛 버전 게스트·AI 등) 지금 입력의 방향을 그대로 써요. */
+/* 스윙 각도는 세게치기를 누른 순간의 방향키 조합으로 정해요:
+   ←/→만이면 수평, ↑/↓만이면 위/아래, 가로·세로를 함께 누르고 있을
+   때만 대각선이에요(방금 풀린 대각선은 composeAim이 짧게 기억해요).
+   누르는 순서가 조금 어긋나 스페이스바가 먼저 들어간 경우를 위해,
+   스윙 중에 대각선 방향키가 들어오면 그 각도로 바꿔요. 반대로
+   대각선으로 정해진 뒤 방향키를 떼어도 각도는 공에 닿을 때까지
+   유지돼요. 스냅샷(input.aimX/Y)이 없으면 (옛 버전 게스트·AI 등)
+   지금 입력의 방향을 그대로 써요. */
 function captureAim(pl,input){
   if(input.aimX!==undefined&&input.aimY!==undefined){
     pl.aimX=input.aimX;pl.aimY=input.aimY;
@@ -649,12 +685,14 @@ function stepPlayer(pl,side,input){
     if(pl.lying<-1)pl.state=0;
     return;
   }
-  /* 뒤+스페이스바가 ↑보다 먼저 들어와 다이빙이 시작됐더라도, 곧바로
-     (0.2초 이내) ↑가 들어오면 위+뒤 대각선 점프 스윙으로 바꿔요.
-     세 키를 누르는 손가락 순서가 조금 어긋나도 다이빙으로 새지 않게요. */
-  if(pl.state===3&&input.buf&&input.y===-1&&pl.frame-pl.diveFrame<=5){
-    pl.state=2;pl.delay=5;pl.vy=-16;
-    pl.aimX=input.x!==0?input.x:pl.diveDir;pl.aimY=-1;
+  /* ←/→+스페이스바가 ↑/↓보다 먼저 들어와 다이빙이 시작됐더라도, 곧바로
+     (0.2초 이내) ↑나 ↓가 들어오면 그쪽 대각선 스윙으로 바꿔요.
+     세 키를 누르는 손가락 순서가 조금 어긋나도 다이빙으로 새지 않게요.
+     (↑/↓를 누르지 않으면 다이빙 그대로예요) */
+  if(pl.state===3&&input.buf&&input.y!==0&&pl.frame-pl.diveFrame<=5){
+    pl.state=2;pl.delay=5;
+    if(input.y===-1)pl.vy=-16;
+    pl.aimX=input.x!==0?input.x:pl.diveDir;pl.aimY=input.y;
     sfx("swing");
   }
   var vx=0;
@@ -681,28 +719,47 @@ function stepPlayer(pl,side,input){
     if(pl.state===3){pl.state=4;pl.lying=3}
     else pl.state=0;
   }
-  /* 세게치기: 점프 직후 같은 틱에도 스윙이 시작돼요 (↑+세게치기 동시 입력) */
+  /* 세게치기: 점프 직후 같은 틱에도 스윙이 시작돼요 (↑+세게치기 동시 입력).
+     땅에서는 지금 누르고 있는 방향이 아니라 확정된 각도(aim)로 판단해요.
+     대각선을 누르다 ↑/↓가 먼저 떨어진 경우에도 다이빙으로 새지 않고
+     그 각도로 스윙하기 때문이에요. */
   if(input.edge){
+    var aimX=input.aimX!==undefined?input.aimX:input.x;
+    var aimY=input.aimY!==undefined?input.aimY:input.y;
     if(pl.state===1){
       startSwing(pl,input);
-    }else if(pl.state===0&&input.y===1){
-      /* 땅에서 ↓(+←/→)+세게치기는 아래쪽 대각선 찍기 스윙이에요.
-         다이빙으로 새서 뒤로 몸을 던져 버리지 않게 해요.
-         (다이빙은 ↓ 없이 ←/→+세게치기예요) */
+    }else if(pl.state===0&&aimY===-1){
+      /* 땅에서 위쪽(대각선 포함) 각도면 점프하면서 바로 스윙해요 */
+      pl.y=GROUND_Y-16;pl.vy=-15;pl.state=1;sfx("jump");
       startSwing(pl,input);
-    }else if(pl.state===0&&input.x!==0){
-      pl.state=3;pl.diveDir=input.x;pl.facing=input.x;pl.vy=-5;
+    }else if(pl.state===0&&aimY===1){
+      /* 땅에서 아래쪽(대각선 포함) 각도는 찍기 스윙이에요.
+         다이빙으로 새서 몸을 던져 버리지 않게 해요.
+         (다이빙은 ↑/↓ 없이 ←/→+세게치기예요) */
+      startSwing(pl,input);
+    }else if(pl.state===0&&(input.x!==0||aimX!==0)){
+      pl.state=3;pl.diveDir=input.x!==0?input.x:aimX;pl.facing=pl.diveDir;pl.vy=-5;
       pl.diveFrame=pl.frame;sfx("dive");
     }else if(pl.state===0&&input.buf){
       pl.edgeBufferFrame=pl.frame; /* 곧 점프하면 스윙으로 이어져요 */
     }
   }
-  /* 방향키 없이 세게치기를 먼저 누른 경우에만, 스윙 중에 누른 방향키로
-     각도를 정할 수 있어요(세 키 동시 입력이 안 되는 키보드용).
-     ←/→만 누르고 친 수평 강타처럼 이미 방향이 정해진 스윙은, 뒤늦게
-     ↑/↓를 눌러도 대각선으로 바뀌지 않아요. */
-  if(pl.state===2&&input.buf&&pl.aimX===0&&pl.aimY===0){
-    pl.aimX=input.x;pl.aimY=input.y;
+  /* 스윙 중 각도 보정: 세 키를 누르는 순서가 어긋나 스페이스바가 먼저
+     들어갔어도, 스윙 중에 대각선 방향키가 들어오면 대각선으로 바꿔요.
+     ←/→만 누르고 친 스윙에 뒤늦게 ↑/↓를 더해도, ↑/↓만 누르고 친
+     스윙에 ←/→를 더해도 대각선이 돼요. 반대로 ←/→만 계속 누르고
+     있으면 수평 그대로이고, 대각선으로 정해진 뒤 방향키를 떼어도
+     각도는 유지돼요. */
+  if(pl.state===2&&input.buf){
+    if(input.x!==0&&input.y!==0){
+      pl.aimX=input.x;pl.aimY=input.y; /* 스윙 중 대각선 입력 */
+    }else if(pl.aimX===0&&pl.aimY===0){
+      pl.aimX=input.x;pl.aimY=input.y; /* 방향 없이 쳤다가 방향 지정 */
+    }else if(pl.aimY===0&&input.y!==0&&(input.x===0||input.x===pl.aimX)){
+      pl.aimY=input.y; /* 수평 스윙에 ↑/↓를 더해 대각선으로 */
+    }else if(pl.aimX===0&&input.x!==0&&(input.y===0||input.y===pl.aimY)){
+      pl.aimX=input.x; /* 위/아래 스윙에 ←/→를 더해 대각선으로 */
+    }
   }
   if(pl.state===2){
     if(pl.delay<1)pl.state=pl.y>=GROUND_Y?0:1; /* 땅에서 한 스윙은 땅 상태로 돌아와요 */
