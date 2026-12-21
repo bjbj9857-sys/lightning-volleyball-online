@@ -240,15 +240,15 @@
         <p class="keys" id="keysHelp">
           <b>조작</b> · 이동 <kbd>←</kbd><kbd>→</kbd> 또는 <kbd>D</kbd><kbd>G</kbd> · 점프 <kbd>↑</kbd> 또는 <kbd>R</kbd> ·
           아래 <kbd>↓</kbd> 또는 <kbd>V</kbd> · 세게치기 <kbd>Space</kbd> (혼자 하기·온라인 대전 모두 각자 자기 PC에서) 또는 <kbd>Enter</kbd>·<kbd>Z</kbd><br>
-          공은 몸에 닿으면 자동으로 튕겨요. <b>땅에서 ↑와 세게치기를 같이 누르면</b> 점프하면서 바로 스윙해요.
-          ↑를 계속 누른 채 공이 닿으면 위로 쳐지고, 닿는 순간 누르고 있는 방향키로 각도가 정해져요.
-          땅에서 ←/→ + 세게치기는 다이빙이에요.
+          공은 몸에 닿으면 자동으로 튕겨요. <b>대각선 방향키(↑+←/→, ↓+←/→)를 누른 채 스페이스바를 누르면</b> 그 각도로 세게 쳐져요.
+          스페이스바를 누른 뒤 방향키를 떼어도 각도는 그대로 유지돼요.
+          땅에서 ↑와 세게치기를 같이 누르면 점프하면서 바로 스윙하고, 땅에서 ←/→ + 세게치기는 다이빙이에요.
         </p>
       </section>
 
       <section class="card skills" aria-label="스파이크 기술">
         <h2>원본 그대로, 여섯 가지 스파이크</h2>
-        <p class="sub">점프한 뒤 세게치기를 눌러 스윙을 시작하고, 공이 몸에 닿는 순간 방향키를 누르고 있으면 아래 각도로 날아가요. 위·아래 강타의 세로 속도는 들어온 공 속도의 두 배(최소 30)예요.</p>
+        <p class="sub">점프한 뒤 방향키를 누른 상태에서 세게치기를 누르면, 누른 방향 각도로 날아가요. 대각선 방향키를 누른 채 세게치기를 누르면 대각선으로 쳐지고, 세게치기를 누른 뒤 방향키를 떼어도 각도는 유지돼요. 위·아래 강타의 세로 속도는 들어온 공 속도의 두 배(최소 30)예요.</p>
         <div class="skillgrid">
           <div class="skill"><b>수평 강타</b><div class="cmd">세게치기만</div><p>가로 속도 10, 세로 속도 0으로 쭉 날아가요. 중력 때문에 조금씩 떨어져요.</p></div>
           <div class="skill"><b>빠른 수평 강타</b><div class="cmd">← 또는 → + 세게치기</div><p>가로 속도가 두 배인 20이 돼요. 어느 쪽 방향키든 상대 쪽으로 날아가요.</p></div>
@@ -339,6 +339,8 @@ function trunc(v){return v<0?Math.ceil(v):Math.floor(v)}
 function newPlayer(side){
   return{x:side?396:36,y:GROUND_Y,vy:0,state:0,frame:0,facing:side?-1:1,
     diveDir:0,delay:0,lying:-1,collided:false,
+    aimX:0,aimY:0,lastDiagX:0,lastDiagY:0,lastDiagFrame:-999,
+    diveFrame:-999,edgeBufferFrame:-999,
     boldness:Math.floor(Math.random()*5),standBy:0,gameEnded:false,isWinner:false};
 }
 function freshBall(x,y,vy){
@@ -479,14 +481,17 @@ function myInput(){ /* 온라인/혼자하기에서 내 캐릭터: 두 키 세�
 function myTickInput(){
   var inp=myInput(),e=consumeEdges();
   inp.edge=e.left||e.arrow||e.touch;
+  inp.buf=true; /* 사람 입력: 대각선 각도 기억·입력 버퍼 적용 */
   return inp;
 }
 function localTickInputs(){
   var e=consumeEdges();
   var left=mergeInput(inputLeftSet(),inputTouch());
   left.edge=e.left||e.touch;
+  left.buf=true;
   var right=inputArrowSet();
   right.edge=e.arrow;
+  right.buf=true;
   return[left,right];
 }
 var touchBtns=document.querySelectorAll("[data-touch]");
@@ -576,21 +581,52 @@ function stepBallWorld(){
   return false;
 }
 
+/* 스윙 각도는 세게치기를 누른 순간 확정해요. 대각선 방향키를 누른 채
+   스페이스바를 누르면 그 각도가 공에 닿을 때까지 유지되고, 누른 뒤
+   방향키를 떼어도 사라지지 않아요. 스페이스바 직전(0.3초 이내)에
+   눌렀던 대각선도 인정해서, 키를 떼는 순서나 키보드 동시 입력 제한 때문에
+   한쪽 방향키가 빠진 경우에도 대각선으로 쳐져요. */
+function captureAim(pl,input){
+  var ax=input.x,ay=input.y;
+  if(input.buf&&pl.frame-pl.lastDiagFrame<=8){
+    if(ax===0&&ay===0){ax=pl.lastDiagX;ay=pl.lastDiagY}
+    else if(ax===0&&ay===pl.lastDiagY){ax=pl.lastDiagX}
+    else if(ay===0&&ax===pl.lastDiagX){ay=pl.lastDiagY}
+  }
+  pl.aimX=ax;pl.aimY=ay;
+}
+function startSwing(pl,input){
+  captureAim(pl,input);
+  pl.delay=5;pl.state=2;sfx("swing");
+}
 function stepPlayer(pl,side,input){
   pl.frame++;
+  if(input.x!==0&&input.y!==0){
+    pl.lastDiagX=input.x;pl.lastDiagY=input.y;pl.lastDiagFrame=pl.frame;
+  }
   if(pl.state===4){ /* 다이빙 후 누워 있음 */
+    if(input.edge&&input.buf)pl.edgeBufferFrame=pl.frame;
     pl.lying--;
     if(pl.lying<-1)pl.state=0;
     return;
+  }
+  /* ←/→+스페이스바가 ↑보다 한 틱 먼저 들어와 다이빙이 시작됐더라도,
+     곧바로 ↑가 들어오면 점프 스윙으로 바꿔요 (동시 입력이 틱 경계에 걸린 경우) */
+  if(pl.state===3&&input.buf&&input.y===-1&&pl.frame-pl.diveFrame<=2){
+    pl.state=2;pl.delay=5;pl.vy=-16;
+    pl.aimX=pl.diveDir;pl.aimY=-1;
+    sfx("swing");
   }
   var vx=0;
   if(pl.state<3)vx=input.x*6;
   else if(pl.state===3)vx=pl.diveDir*8;
   pl.x=clamp(pl.x+vx,BOUNDS[side][0],BOUNDS[side][1]);
   if(input.x!==0&&pl.state<3)pl.facing=input.x;
-  /* 점프 */
-  if(pl.state<3&&input.y===-1&&pl.y===GROUND_Y){
+  /* 점프 (스윙 중에는 점프 판정이 스윙을 덮어쓰지 않게 해요) */
+  if(pl.state<2&&input.y===-1&&pl.y===GROUND_Y){
     pl.vy=-16;pl.state=1;sfx("jump");
+    /* 스페이스바가 ↑보다 살짝 먼저 눌렸어도 점프와 함께 스윙해요 */
+    if(input.buf&&pl.frame-pl.edgeBufferFrame<=3)startSwing(pl,input);
   }
   var futureY=pl.y+pl.vy;
   pl.y=futureY;
@@ -604,10 +640,24 @@ function stepPlayer(pl,side,input){
   /* 세게치기: 점프 직후 같은 틱에도 스윙이 시작돼요 (↑+세게치기 동시 입력) */
   if(input.edge){
     if(pl.state===1){
-      pl.delay=5;pl.state=2;sfx("swing");
+      startSwing(pl,input);
     }else if(pl.state===0&&input.x!==0){
-      pl.state=3;pl.diveDir=input.x;pl.facing=input.x;pl.vy=-5;sfx("dive");
+      pl.state=3;pl.diveDir=input.x;pl.facing=input.x;pl.vy=-5;
+      pl.diveFrame=pl.frame;sfx("dive");
+    }else if(pl.state===0&&input.buf){
+      pl.edgeBufferFrame=pl.frame; /* 곧 점프하면 스윙으로 이어져요 */
     }
+  }
+  /* 스윙 중에 방향키를 추가로 누르면 각도에 반영해요.
+     (스페이스바를 먼저 누르고 대각선을 눌러도 대각선으로 쳐져요.
+      반대로 방향키를 떼는 것만으로는 확정된 각도가 사라지지 않아요) */
+  if(pl.state===2&&input.buf){
+    if(input.x!==0&&input.y!==0){pl.aimX=input.x;pl.aimY=input.y}
+    else if(input.y!==0&&pl.aimY===0){
+      pl.aimY=input.y;
+      if(input.x!==0)pl.aimX=input.x;
+    }
+    else if(input.x!==0&&pl.aimX===0){pl.aimX=input.x}
   }
   if(pl.state===2){
     if(pl.delay<1)pl.state=1;
@@ -625,9 +675,9 @@ function processBallPlayerCollision(pl,input){
   if(b.vx===0)b.vx=Math.floor(Math.random()*3)-1;
   var absVy=Math.abs(b.vy);
   b.vy=absVy<15?-15:-absVy;
-  if(pl.state===2){ /* 파워히트: 방향은 공 위치 기준, 위/아래는 들어온 속도의 두 배 */
-    b.vx=(b.x<NET_X?1:-1)*(Math.abs(input.x)+1)*10;
-    b.vy=Math.abs(b.vy)*input.y*2;
+  if(pl.state===2){ /* 파워히트: 방향은 공 위치 기준, 각도는 스윙 시작 때 확정한 방향키 조합 */
+    b.vx=(b.x<NET_X?1:-1)*(Math.abs(pl.aimX)+1)*10;
+    b.vy=Math.abs(b.vy)*pl.aimY*2;
     b.power=true;
     sfx("spike");
   }else{
@@ -1679,7 +1729,7 @@ $("rematchBtn").addEventListener("click",function(){
 var heartbeat=0;
 setInterval(function(){
   if(mode==="host"){
-    var gIn=guestConn?{x:guestInput.x,y:guestInput.y,p:guestInput.p,edge:guestEdgePending}:ZERO_INPUT;
+    var gIn=guestConn?{x:guestInput.x,y:guestInput.y,p:guestInput.p,edge:guestEdgePending,buf:true}:ZERO_INPUT;
     guestEdgePending=false;
     tick([myTickInput(),gIn]);
     if(guestConn){
