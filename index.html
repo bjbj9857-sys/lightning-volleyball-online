@@ -363,7 +363,7 @@
     </main>
 
     <aside class="card" aria-label="로비">
-      <h2>로비<span class="verbadge" id="versionBadge">연결 v25 · 지연 보상</span></h2>
+      <h2>로비<span class="verbadge" id="versionBadge">연결 v26 · 직접 연결 우선</span></h2>
       <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 <b>내 방으로 바로 입장되는 초대 링크</b>가 생기고, 친구는 링크만 열면 돼요. 온라인 대전에서는 각자 자기 PC에서 <b>방향키 + 스페이스바(세게치기)</b>로 조작해요.</p>
 
       <button class="btn yellow wide" id="soloBtn" type="button">혼자 하기 · AI와 대전</button>
@@ -454,7 +454,7 @@ var STATE_SEND_MS=38,STATE_EVENT_MIN_MS=20;
 var NET_RENDER_BASE_MS=105,NET_EXTRAPOLATE_TICKS=10;
 var gameSpeed=1; /* 게임 배속: 1, 1.2 또는 1.5. 온라인 대전에서는 양쪽 화면에 같이 적용돼요 */
 var SLOT_COUNT=20, SLOT_PREFIX="beongae-baegu-lobby-v1-slot-";
-var APP_VERSION="v25"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
+var APP_VERSION="v26"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
 
 function $(id){return document.getElementById(id)}
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
@@ -1566,7 +1566,9 @@ function receiveNetState(state,seq,tick){
        뒤를, 지터가 크면 최대 3.5틱(140ms) 뒤를 그려요. 예전 고정
        95~185ms 지연 + 시계 추정은 중계 지연이 크면 화면이 실제보다
        한참 뒤처진 채 느리게 재생되거나 버퍼가 비어 멈췄어요. */
-    var targetDelay=clamp(28+netJitterMs*.5,28,84);
+    var targetDelay=(typeof hostConnKind!=="undefined"&&hostConnKind==="webrtc")
+      ?clamp(12+netJitterMs*.5,12,48)
+      :clamp(28+netJitterMs*.5,28,84);
     netDelayMs+=(targetDelay-netDelayMs)*.15;
   }
   netClockTick=tick;netClockAt=now;
@@ -1901,7 +1903,19 @@ function roomTitleVal(){
 var peer=null,peerOpen=false,mySlot=-1,slotPeer=null,slotClaiming=false,lobbyListed=false;
 var guestConn=null,guestInput={x:0,y:0,p:false},guestNick="",guestEdgePending=false,guestEdgeAim=null;
 var guestAcked=false,hostTickCount=0; /* 게스트 화면이 입장을 확인했는지 (welcome 재전송 판단용) */
+/* v26: 게임 데이터 기본 경로는 WebRTC 직접 연결, MQTT 중계는 폴백.
+   입장은 중계로 빨리 확정하고, 같은 세션 토큰으로 직접 연결을 병행해
+   열리면 데이터 경로만 갈아타요. 직접 연결이 끊기면 중계로 되돌아가요. */
+var guestAltConn=null,guestSession=null,guestConnKind=null;
 var hostConn=null,lastSentInput="";
+var hostFallbackConn=null,hostConnKind=null,joinSession=null;
+var directPeer=null,directConn=null,directTargetId=null,directTimer=null,directRetryTimer=null,directTries=0,directUpgrading=false;
+function connKindOf(conn){
+  if(!conn)return null;
+  if(conn.metadata&&conn.metadata.transport)return conn.metadata.transport;
+  return conn.peerConnection?"webrtc":"relay";
+}
+function newJoinSession(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36)}
 var scanning=false,scanGen=0,roomsFound=[],pendingProbes={},pendingJoins={},claiming=false,claimGen=0,joining=false;
 var hostInfo=null,createdAt=0;
 var inviteRoomId=null,inviteState="none",inviteAutoTimer=null;
@@ -1934,7 +1948,7 @@ function netLog(event,detail){
 }
 function netLogText(){
   return [
-    "밤티고릴라배구 연결 로그 ("+APP_VERSION+" · 중계 우선)",
+    "밤티고릴라배구 연결 로그 ("+APP_VERSION+" · 직접 연결 우선)",
     "생성: "+new Date().toLocaleString("ko-KR"),
     "브라우저: "+navigator.userAgent,
     "언어: "+(navigator.language||"-")+" / 온라인: "+navigator.onLine,
@@ -2045,7 +2059,12 @@ function destroyPeer(){
     if(peer._failAttempt)peer._failAttempt();
     try{peer.destroy()}catch(e){}
   }
-  peer=null;peerOpen=false;peerTransport=null;guestConn=null;hostConn=null;guestAcked=false;
+  if(directTimer){clearTimeout(directTimer);directTimer=null}
+  if(directRetryTimer){clearTimeout(directRetryTimer);directRetryTimer=null}
+  if(directPeer){try{directPeer.destroy()}catch(e){}}
+  directPeer=null;directConn=null;directTargetId=null;directTries=0;directUpgrading=false;
+  peer=null;peerOpen=false;peerTransport=null;guestConn=null;guestAltConn=null;guestSession=null;guestConnKind=null;
+  hostConn=null;hostFallbackConn=null;hostConnKind=null;joinSession=null;guestAcked=false;
 }
 function handlePeerError(err){
   netLog("peer-error",{type:(err&&err.type)||"-",message:String((err&&err.message)||err||"").slice(0,220)});
@@ -2760,9 +2779,19 @@ function roomCard(room,mine){
 
 /* ---- 방 만들기 (호스트) ---- */
 function allAltIds(){
-  /* 중계 경로를 직접 연결보다 앞에 둬요: UDP가 막힌 망에서 직접 연결을
-     먼저 시도하면 그만큼 입장이 늦어져요. */
-  return extraAltIds.concat(altRoomId?[altRoomId]:[]);
+  /* 직접 연결(WebRTC) 주소를 앞에 둬요. 게스트는 이 주소로 게임 데이터
+     경로를 승격하고, 중계 주소들은 폴백으로 뒤에 남아요. */
+  var ids=extraAltIds.concat(altRoomId?[altRoomId]:[]);
+  return ids.filter(function(id){return relayBrokerOf(id)===null})
+    .concat(ids.filter(function(id){return relayBrokerOf(id)!==null}));
+}
+function allPathIds(){
+  var ids=[];if(peer&&peer.id)ids.push(peer.id);
+  allAltIds().forEach(function(id){if(ids.indexOf(id)<0)ids.push(id)});
+  return ids;
+}
+function sendPaths(conn){
+  try{conn.send({t:"paths",ids:allPathIds()})}catch(e){}
 }
 function currentRoomInfo(){
   return{
@@ -2894,7 +2923,7 @@ function updateInvitePathStatus(){
   var el=$("invitePathStatus");
   if(el){
     var paths=1+allAltIds().length;
-    el.textContent="방이 열렸어요 ("+APP_VERSION+"). 초대 링크에 연결 경로 "+paths+"개가 담겼어요. 웹소켓 중계가 기본 경로라 직접 연결이 막힌 망에서도 입장되고, 하나가 막히면 다른 경로로 자동 재시도해요. 링크를 복사해 친구에게 보내세요.";
+    el.textContent="방이 열렸어요 ("+APP_VERSION+"). 초대 링크에 연결 경로 "+paths+"개가 담겼어요. 입장은 중계로 확정하고 게임 데이터는 WebRTC 직접 연결로 자동 전환해요. 직접 연결이 막힌 망에서는 중계로 계속 플레이돼요. 링크를 복사해 친구에게 보내세요.";
   }
   if(mode==="host"&&peer&&peer.id)$("inviteLinkText").textContent=currentInviteUrl();
 }
@@ -2973,7 +3002,8 @@ function startAltHostPeer(){
     netLog("alt-host-ready",{alt:wantRelay?"relay":"cloud",id:maskId(altRoomId),broker:(p.brokerIdx===undefined?null:p.brokerIdx)});
     hostInfo=currentRoomInfo();
     updateInvitePathStatus();renderRooms(null);
-    if(!guestConn)toast("대체 경로도 열렸어요. 링크를 다시 복사하면 경로가 더 담겨요");
+    if(guestConn)sendPaths(guestConn); /* 이미 입장한 친구도 직접 연결로 승격할 수 있게 */
+    if(!guestConn)toast("직접 연결 경로도 열렸어요. 링크를 다시 복사하면 경로가 더 담겨요");
   });
   p.on("connection",function(conn){
     netLog("alt-host-connection",{from:maskId(conn.peer),kind:(conn.metadata&&conn.metadata.kind)||"-"});
@@ -3066,7 +3096,7 @@ function sendWelcome(conn){
 }
 /* 게스트를 방에 받아요. 입장 직후에는 자동으로 경기를 시작하지 않고
    prestart 상태로 두어, 방장이 게임시작 버튼을 눌러야 START!와 함께 시작돼요. */
-function acceptGuest(conn,nick){
+function acceptGuest(conn,nick,session){
   if(guestConn===conn){
     /* 같은 연결의 입장 재전송: 가득 찼다고 거절하지 않고 welcome만 다시 보내요.
        (예전에는 재전송된 join에 "full"을 보내 친구가 튕겨 나갔어요) */
@@ -3074,6 +3104,29 @@ function acceptGuest(conn,nick){
       guestNick=nick;G.names=[myNick(),guestNick];hostInfo=currentRoomInfo();renderRooms(null);
     }
     sendWelcome(conn);sendMeta(conn);maybeSendState(true);updateScoreboard();
+    return;
+  }
+  if(guestConn&&session&&guestSession&&session===guestSession){
+    /* 같은 친구의 두 번째 경로: 직접 연결이면 게임 데이터 경로로 승격하고
+       기존 중계 연결은 폴백으로 보관해요. 경기 상태는 건드리지 않아요. */
+    var kind=connKindOf(conn);
+    if(kind==="webrtc"&&guestConnKind!=="webrtc"){
+      guestAltConn=guestConn;guestConn=conn;guestConnKind="webrtc";guestAcked=false;
+      lastStateSentAt=0;
+      netLog("host-direct-promoted",{from:maskId(conn.peer),fallback:maskId(guestAltConn.peer)});
+      setStatus(guestNick+" 님과 직접 연결됐어요 · 실시간으로 플레이해요","on");
+    }else{
+      guestAltConn=conn;
+      netLog("host-fallback-kept",{kind:kind,from:maskId(conn.peer),active:guestConnKind});
+    }
+    sendWelcome(conn);sendMeta(conn);maybeSendState(true);updateScoreboard();
+    return;
+  }
+  if(guestConn&&guestSession&&session!==guestSession){
+    /* 이미 입장한 친구의 세션과 다르면 확인 전 구간이어도 끼어들 수 없어요 */
+    netLog("host-guest-full",{from:maskId(conn.peer),reason:"session-mismatch"});
+    try{conn.send({t:"full"})}catch(e){}
+    setTimeout(function(){try{conn.close()}catch(e){}},350);
     return;
   }
   if(guestConn&&!guestAcked){
@@ -3089,8 +3142,8 @@ function acceptGuest(conn,nick){
     setTimeout(function(){try{conn.close()}catch(e){}},350);
     return;
   }
-  guestConn=conn;
-  netLog("host-guest-accepted",{from:maskId(conn.peer),nick:String(nick||"친구").slice(0,12)});
+  guestConn=conn;guestAltConn=null;guestSession=session||null;guestConnKind=connKindOf(conn);
+  netLog("host-guest-accepted",{from:maskId(conn.peer),kind:guestConnKind,nick:String(nick||"친구").slice(0,12)});
   guestNick=String(nick||"친구").slice(0,12);
   guestInput={x:0,y:0,p:false};
   guestEdgePending=false;guestEdgeAim=null;
@@ -3100,7 +3153,7 @@ function acceptGuest(conn,nick){
   G.names=[myNick(),guestNick];
   enterPrestart();
   hostInfo=currentRoomInfo();
-  sendWelcome(conn);sendMeta(conn);maybeSendState(true);
+  sendWelcome(conn);sendMeta(conn);maybeSendState(true);sendPaths(conn);
   publishLobbyNow();
   blurGameFocus();
   setStatus(guestNick+" 님 입장 완료 · 코트 한가운데 게임시작 버튼을 눌러 주세요","on");
@@ -3123,9 +3176,10 @@ function onHostConnection(conn){
     /* 로비 조회(probe) 연결은 친구로 승격하지 않아요. 입장 의도가
        확인된 연결(join 메타데이터, 또는 메타데이터 없는 옛 버전)만요. */
     if(conn.metadata&&conn.metadata.kind==="probe")return;
+    if(guestConn)return; /* 두 번째 경로는 join 메시지로만 받아요 */
     setStatus("친구가 연결됐어요 · 입장 확인 중…","wait");
     promoteTimer=setTimeout(function(){
-      if(mode==="host"&&!guestConn&&!sawMessage)acceptGuest(conn,"친구");
+      if(mode==="host"&&!guestConn&&!sawMessage)acceptGuest(conn,"친구",conn.metadata&&conn.metadata.session);
     },1500);
   });
   conn.on("data",function(data){
@@ -3137,19 +3191,22 @@ function onHostConnection(conn){
     if(data.t!=="input")netLog("host-data",{type:data.t,from:maskId(conn.peer)});
     sawMessage=true;
     if(promoteTimer){clearTimeout(promoteTimer);promoteTimer=null}
+    var isGuestConn=conn===guestConn||conn===guestAltConn;
     if(data.t==="probe"){
-      if(conn===guestConn)return; /* 이미 입장한 연결은 조회로 닫지 않아요 */
+      if(isGuestConn)return; /* 이미 입장한 연결은 조회로 닫지 않아요 */
       hostInfo=currentRoomInfo();
       try{conn.send(hostInfo)}catch(e){}
       setTimeout(function(){try{conn.close()}catch(e){}},350);
     }else if(data.t==="join"){
-      acceptGuest(conn,String(data.nick||"친구").slice(0,12));
-    }else if(data.t==="joined-ack"&&conn===guestConn){
+      acceptGuest(conn,String(data.nick||"친구").slice(0,12),data.session||(conn.metadata&&conn.metadata.session));
+    }else if(data.t==="paths"&&isGuestConn){
+      sendPaths(conn);
+    }else if(data.t==="joined-ack"&&isGuestConn){
       if(!guestAcked){
         guestAcked=true;
         if(G.phase==="prestart")setStatus(guestNick+" 님 입장 확인 완료 · 게임시작 버튼을 눌러 주세요","on");
       }
-    }else if(data.t==="input"&&conn===guestConn){
+    }else if(data.t==="input"&&isGuestConn){
       if(typeof data.seq==="number"){
         if(data.seq<=lastGuestInputSeq)return;
         lastGuestInputSeq=data.seq;
@@ -3166,13 +3223,13 @@ function onHostConnection(conn){
           ?{x:clamp(data.aimX|0,-1,1),y:clamp(data.aimY|0,-1,1)}
           :{x:guestInput.x,y:guestInput.y};
       }
-    }else if(data.t==="rematch"&&conn===guestConn){
+    }else if(data.t==="rematch"&&isGuestConn){
       if(G.phase==="end"){
         enterPrestart();updateScoreboard();maybeSendState(true);publishLobbyNow();
         setStatus(guestNick+" 님이 다시 하기를 원해요 · 게임시작 버튼을 눌러 주세요","on");
         toast("상대가 다시 하기를 원해요. 게임시작 버튼을 눌러 주세요");
       }
-    }else if(data.t==="speed"&&conn===guestConn){
+    }else if(data.t==="speed"&&isGuestConn){
       /* 상대가 배속을 바꾸면 방장 화면에도 같이 적용해요 (다음 상태 전송으로 상대에게도 확정돼요) */
       applySpeed(data.speed);
       sendMeta(conn);maybeSendState(true);
@@ -3180,16 +3237,29 @@ function onHostConnection(conn){
     }
   });
   function gone(){
-    netLog("host-connection-gone",{from:maskId(conn.peer),wasGuest:conn===guestConn,sawMessage:sawMessage});
+    netLog("host-connection-gone",{from:maskId(conn.peer),wasGuest:conn===guestConn,wasFallback:conn===guestAltConn,sawMessage:sawMessage});
     if(promoteTimer){clearTimeout(promoteTimer);promoteTimer=null}
-    if(conn===guestConn)onGuestLeave();
+    if(conn===guestAltConn){guestAltConn=null;return}
+    if(conn===guestConn){
+      if(guestAltConn){
+        /* 직접 연결이 끊기면 보관해 둔 중계 연결로 즉시 되돌아가요 */
+        guestConn=guestAltConn;guestAltConn=null;guestConnKind=connKindOf(guestConn);guestAcked=false;
+        lastStateSentAt=0;
+        netLog("host-fallback-restored",{kind:guestConnKind});
+        sendWelcome(guestConn);sendMeta(guestConn);maybeSendState(true);
+        setStatus(guestNick+" 님 연결이 중계로 전환됐어요 · 경기는 계속돼요","wait");
+        return;
+      }
+      onGuestLeave();
+    }
   }
   conn.on("close",gone);
   conn.on("error",gone);
 }
 function onGuestLeave(){
   if(!guestConn)return;
-  guestConn=null;guestInput={x:0,y:0,p:false};guestAcked=false;
+  guestConn=null;guestAltConn=null;guestSession=null;guestConnKind=null;
+  guestInput={x:0,y:0,p:false};guestAcked=false;
   if(mode!=="host")return;
   resetWaiting();
   G.names=[myNick(),"상대 고릴라"];
@@ -3265,6 +3335,152 @@ $("copyInviteBtn").addEventListener("click",function(){
 });
 
 /* ---- 방 입장 (게스트) ---- */
+/* ---- v26 게스트 직접 연결 승격 ----
+   입장은 중계로 확정해 막힌 망에서도 바로 들어가고, 곧바로 방장의
+   WebRTC 주소로 직접 연결을 병행해요. 열리면 입력·상태가 오가는
+   게임 데이터 경로만 직접 연결로 갈아타고, 중계 연결은 폴백으로
+   보관해요. 직접 연결이 막히거나 끊기면 중계로 계속 플레이돼요. */
+function directIdFrom(ids){
+  if(!Array.isArray(ids))return null;
+  for(var i=0;i<ids.length;i++){
+    if(ids[i]&&relayBrokerOf(ids[i])===null)return ids[i];
+  }
+  return null;
+}
+function maybeStartDirectUpgrade(ids){
+  if(mode!=="guest"||hostConnKind==="webrtc"||directUpgrading||directConn)return;
+  var target=directIdFrom(ids);
+  if(target)directTargetId=target;
+  if(!directTargetId||!peerAvailable())return;
+  startDirectUpgrade();
+}
+function scheduleDirectRetry(ms){
+  if(directRetryTimer)clearTimeout(directRetryTimer);
+  directRetryTimer=setTimeout(function(){
+    directRetryTimer=null;
+    if(mode==="guest"&&hostConnKind!=="webrtc")startDirectUpgrade();
+  },ms);
+}
+function startDirectUpgrade(){
+  if(mode!=="guest"||hostConnKind==="webrtc"||directUpgrading||!directTargetId)return;
+  if(directTries>=4){netLog("direct-upgrade-gave-up",{tries:directTries});return}
+  directUpgrading=true;directTries++;
+  netLog("direct-upgrade-start",{try:directTries,to:maskId(directTargetId)});
+  var p;
+  try{p=new Peer(undefined,iceConfig())}
+  catch(e){directUpgrading=false;scheduleDirectRetry(6000);return}
+  directPeer=p;
+  var settled=false,promoted=false,joinIv=null;
+  function cleanupTimers(){
+    if(directTimer){clearTimeout(directTimer);directTimer=null}
+    if(joinIv){clearInterval(joinIv);joinIv=null}
+  }
+  function fail(reason){
+    if(settled||promoted)return;
+    settled=true;directUpgrading=false;cleanupTimers();
+    netLog("direct-upgrade-failed",{try:directTries,reason:String(reason||"-").slice(0,160)});
+    if(directPeer===p)directPeer=null;
+    directConn=null;
+    try{p.destroy()}catch(e){}
+    if(mode==="guest"&&hostConnKind!=="webrtc"&&directTries<4)scheduleDirectRetry(6000*directTries);
+  }
+  directTimer=setTimeout(function(){fail("timeout-12s")},12000);
+  p.on("error",function(err){
+    netLog("direct-peer-error",{type:(err&&err.type)||"-",message:String((err&&err.message)||err||"").slice(0,200)});
+    if(!promoted)fail((err&&err.type)||"peer-error");
+  });
+  p.on("open",function(){
+    if(mode!=="guest"){fail("left");return}
+    var conn;
+    try{
+      /* reliable:false = 순서 보장 없는 채널. 상태·입력은 번호로 옛것을
+         버리므로, 패킷 하나가 늦어도 뒤 패킷이 줄 서지 않아요. */
+      conn=p.connect(directTargetId,{reliable:false,metadata:{kind:"join",transport:"webrtc",session:joinSession}});
+    }catch(e){fail(e&&e.message);return}
+    directConn=conn;
+    attachIceLog(conn,"guest-direct");
+    function sendJoin(){
+      var nick=$("nick").value.trim()||"친구";
+      try{conn.send({t:"join",nick:nick,session:joinSession,upgrade:true})}catch(e){}
+    }
+    conn.on("open",function(){
+      netLog("direct-connection-open",{to:maskId(directTargetId)});
+      attachIceLog(conn,"guest-direct");
+      sendJoin();
+      joinIv=setInterval(function(){if(!promoted&&!settled)sendJoin()},900);
+    });
+    conn.on("data",function(data){
+      if(Array.isArray(data)){
+        if(hostConn!==conn)return;
+        if(data[0]==="s"){
+          var decoded=decodeStatePacket(data);
+          if(decoded&&receiveNetState(decoded.state,decoded.seq,decoded.tick)){
+            resendInputIfNeeded(decoded.ack,decoded.ackTs);
+            updateScoreboard();
+          }
+        }else if(data[0]==="m"){
+          G.target=data[1]||G.target;
+          if(data[3]&&data[4])G.names=[String(data[3]).slice(0,12),String(data[4]).slice(0,12)];
+          if(netCur){netCur.target=G.target;netCur.names=G.names}
+          if(data[2]&&data[2]!==gameSpeed)applySpeed(data[2]);
+          updateScoreboard();
+        }
+        return;
+      }
+      if(!data||!data.t)return;
+      if(data.t==="welcome"){
+        if(hostConn===conn){try{conn.send({t:"joined-ack"})}catch(e){}return}
+        if(mode!=="guest")return;
+        /* 승격: 중계 연결은 폴백으로 보관하고 데이터 경로만 교체해요 */
+        promoted=true;settled=true;directUpgrading=false;cleanupTimers();
+        hostFallbackConn=hostConn;hostConn=conn;hostConnKind="webrtc";
+        netRttMs=0;netJitterMs=0;netDelayMs=28;directTries=0;
+        netLog("direct-promoted",{to:maskId(directTargetId)});
+        try{conn.send({t:"joined-ack"})}catch(e){}
+        lastSentInput="";inputChanged();
+        setStatus("직접 연결로 전환됐어요 · 실시간으로 플레이해요","on");
+        toast("직접 연결됐어요. 이제 실시간으로 움직여요");
+      }else if(data.t==="full"){
+        netLog("direct-upgrade-full",{});
+        fail("full");
+      }
+    });
+    conn.on("close",function(){
+      cleanupTimers();
+      netLog("direct-connection-close",{promoted:promoted,wasActive:hostConn===conn});
+      if(directConn===conn)directConn=null;
+      if(promoted&&mode==="guest"&&hostConn===conn){
+        promoted=false;
+        if(directPeer===p)directPeer=null;
+        try{p.destroy()}catch(e){}
+        if(hostFallbackConn){
+          hostConn=hostFallbackConn;hostFallbackConn=null;hostConnKind="relay";
+          netRttMs=0;netJitterMs=0;netDelayMs=NET_RENDER_BASE_MS;
+          netLog("direct-fallback-to-relay",{});
+          try{hostConn.send({t:"joined-ack"})}catch(e){}
+          try{hostConn.send({t:"paths"})}catch(e){}
+          lastSentInput="";inputChanged();
+          setStatus("직접 연결이 끊겨 중계로 전환됐어요 · 경기는 계속돼요","wait");
+          scheduleDirectRetry(8000);
+        }else{
+          mode="idle";mySide=-1;hostConn=null;hostConnKind=null;resetNetView();
+          resetWaiting();
+          G.names=["왼쪽 고릴라","오른쪽 고릴라"];
+          setStatus("방장이 나가서 방이 닫혔어요","");
+          toast("방장이 나가서 방이 닫혔어요");
+          updateScoreboard();scanLobby(true);
+        }
+        return;
+      }
+      fail("closed");
+    });
+    conn.on("error",function(err){
+      netLog("direct-connection-error",{message:String((err&&err.message)||err||"").slice(0,200)});
+      if(!promoted)fail((err&&err.message)||"conn-error");
+    });
+  });
+}
+
 function prioritizeQueue(queue){
   if(!peer||peerTransport!=="relay"||peer.brokerIdx===null||peer.brokerIdx===undefined)return queue;
   var here=[],rest=[];
@@ -3351,6 +3567,7 @@ function joinById(hostId,title,attempt,altQueue){
   if(claiming){toast("방을 여는 중이에요. 잠시만 기다려 주세요");return}
   if(joining||mode!=="idle"||!hostId)return;
   joining=true;
+  if(attempt===1||!joinSession)joinSession=newJoinSession();
   var isInvite=inviteState==="pending"||inviteState==="joining";
   if(isInvite)inviteState="joining";
   setStatus("“"+(title||"초대받은 방")+"”에 입장하는 중…"+(attempt>1?" (다시 시도 중)":""),"wait");
@@ -3381,7 +3598,7 @@ function joinById(hostId,title,attempt,altQueue){
   ensureGuestPeer(relayIdx!==null?"relay":"cloud",relayIdx).then(function(){
     if(mode!=="idle"){joining=false;return}
     netLog("join-transport-ready",{attempt:attempt,myId:maskId(peer&&peer.id),transport:peerTransport,broker:(peer&&peer.brokerIdx===undefined?null:(peer&&peer.brokerIdx))});
-    var conn=peer.connect(hostId,{reliable:true,metadata:{kind:"join"}});
+    var conn=peer.connect(hostId,{reliable:false,metadata:{kind:"join",transport:relayIdx!==null?"relay":"webrtc",session:joinSession}});
     attachIceLog(conn,"guest");
     var joined=false,finished=false,joinTimer=null;
     function cleanup(){
@@ -3409,7 +3626,7 @@ function joinById(hostId,title,attempt,altQueue){
     };
     function sendJoin(){
       var nick=$("nick").value.trim()||"친구";
-      try{conn.send({t:"join",nick:nick})}catch(e){}
+      try{conn.send({t:"join",nick:nick,session:joinSession})}catch(e){}
     }
     conn.on("open",function(){
       netLog("join-connection-open",{attempt:attempt,to:maskId(hostId)});
@@ -3440,6 +3657,10 @@ function joinById(hostId,title,attempt,altQueue){
       }
       if(!data||!data.t)return;
       if(data.t!=="state")netLog("join-data",{type:data.t,attempt:attempt,from:maskId(hostId)});
+      if(data.t==="paths"){
+        if(mode==="guest")maybeStartDirectUpgrade(data.ids);
+        return;
+      }
       if(data.t==="welcome"){
         if(joined){ /* 재전송된 welcome: 확인만 다시 보내요 */
           try{conn.send({t:"joined-ack"})}catch(e){}
@@ -3449,7 +3670,8 @@ function joinById(hostId,title,attempt,altQueue){
         joining=false;
         netLog("join-welcome",{attempt:attempt,from:maskId(hostId),transport:peerTransport});
         if(isInvite){inviteState="joined";$("inviteJoinBox").classList.add("hidden")}
-        mode="guest";mySide=1;hostConn=conn;
+        mode="guest";mySide=1;hostConn=conn;hostFallbackConn=null;
+        hostConnKind=relayIdx!==null?"relay":"webrtc";
         blurGameFocus(); /* 입장 버튼 포커스를 풀어 스페이스바가 다시 누르지 않게 */
         resetNetView();lastSentInput="";guestInputSeq=0;lastInputMsg=null;pendingEdge=null;
         G.target=data.target;G.names=data.names;
@@ -3460,6 +3682,10 @@ function joinById(hostId,title,attempt,altQueue){
         toast("입장했어요. 오른쪽 고릴라가 당신이고, 방장이 게임시작을 누르면 시작돼요");
         scrollToCourt();
         updateScoreboard();inputChanged();
+        if(hostConnKind!=="webrtc"){
+          try{conn.send({t:"paths"})}catch(e){}
+          maybeStartDirectUpgrade(queue);
+        }
       }else if(data.t==="redirect"&&data.hostId){
         finished=true;cleanup();
         joining=false;
@@ -3478,8 +3704,20 @@ function joinById(hostId,title,attempt,altQueue){
     });
     conn.on("close",function(){
       netLog("join-connection-close",{attempt:attempt,to:maskId(hostId),joined:joined,mode:mode});
+      if(mode==="guest"&&hostFallbackConn===conn){
+        hostFallbackConn=null; /* 폴백만 끊김: 직접 연결로 계속 플레이 */
+        netLog("guest-fallback-closed",{});
+        return;
+      }
+      if(mode==="guest"&&hostConn===conn&&directConn&&directConn.open){
+        /* 중계가 끊겼지만 직접 연결이 살아 있으면 그쪽으로 갈아타요 */
+        hostConn=directConn;hostConnKind="webrtc";
+        try{hostConn.send({t:"joined-ack"})}catch(e){}
+        lastSentInput="";inputChanged();
+        return;
+      }
       if(mode==="guest"&&hostConn===conn){
-        mode="idle";mySide=-1;hostConn=null;resetNetView();
+        mode="idle";mySide=-1;hostConn=null;hostConnKind=null;resetNetView();
         resetWaiting();
         G.names=["왼쪽 고릴라","오른쪽 고릴라"];
         setStatus("방장이 나가서 방이 닫혔어요","");
@@ -3595,6 +3833,7 @@ function resendInputIfNeeded(ack,ackTs){
         netRttLogAt=performance.now();
         netLog("guest-rtt",{rttMs:Math.round(netRttMs),jitterMs:Math.round(netJitterMs),
           bufferMs:Math.round(netDelayMs),effectiveMs:Math.round(effectiveDelayMs()),
+          transport:hostConnKind,
           broker:(peer&&peer.brokerIdx===undefined?null:(peer&&peer.brokerIdx))});
       }
     }
@@ -3685,7 +3924,11 @@ $("leaveBtn").addEventListener("click",function(){
   if(mode==="host"){closeRoom();toast("방을 닫았어요")}
   else if(mode==="guest"){
     if(hostConn){try{hostConn.close()}catch(e){}}
-    mode="idle";mySide=-1;hostConn=null;resetNetView();
+    if(hostFallbackConn){try{hostFallbackConn.close()}catch(e){}}
+    if(directPeer){try{directPeer.destroy()}catch(e){}}
+    directPeer=null;directConn=null;directUpgrading=false;
+    if(directRetryTimer){clearTimeout(directRetryTimer);directRetryTimer=null}
+    mode="idle";mySide=-1;hostConn=null;hostFallbackConn=null;hostConnKind=null;resetNetView();
     resetWaiting();
     G.names=["왼쪽 고릴라","오른쪽 고릴라"];
     updateScoreboard();scanLobby(true);
