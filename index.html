@@ -100,6 +100,16 @@
   .btn.ghost:hover{border-color:var(--blue)}
   .btn.danger{background:var(--coral);color:#fff}
   .btn.small{padding:8px 12px;font-size:13.5px;min-height:40px}
+  .speedctl{
+    display:inline-flex;align-items:center;gap:2px;background:var(--panel2);
+    border:1.5px solid var(--line);border-radius:99px;padding:3px;
+  }
+  .speedctl .lbl{font-size:12.5px;font-weight:800;color:var(--muted);padding:0 3px 0 9px;white-space:nowrap}
+  .speedbtn{
+    border:0;background:transparent;border-radius:99px;padding:7px 13px;
+    font-weight:900;font-size:13.5px;min-height:36px;color:var(--muted);white-space:nowrap;
+  }
+  .speedbtn[aria-pressed="true"]{background:var(--blue);color:#fff}
   .hidden{display:none !important}
 
   /* 터치 조작 */
@@ -219,6 +229,7 @@
         <div class="statusrow">
           <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">로비 연결 중…</span></span>
           <span class="pill" id="targetPill">15점 먼저 내면 승리</span>
+          <span class="speedctl" role="group" aria-label="게임 배속 설정"><span class="lbl">배속</span><button class="speedbtn" id="speed1Btn" type="button" aria-pressed="true">1배속</button><button class="speedbtn" id="speed15Btn" type="button" aria-pressed="false">1.5배속</button></span>
           <span class="spacer"></span>
           <button class="btn yellow small hidden" id="rematchBtn" type="button">다시 하기</button>
           <button class="btn ghost small hidden" id="leaveBtn" type="button">방 나가기</button>
@@ -244,7 +255,9 @@
           뒤쪽 대각선(위+뒤, 아래+뒤)도 마찬가지예요. <b>←/→만 누르고 치면 대각선이 아니라 빠른 수평 강타</b>로 나가고,
           ↑/↓만 누르면 위/아래로만 쳐져요. 세 키를 누르는 순서가 조금 어긋나도 돼요: 스페이스바를 먼저 누르고
           바로 대각선 방향키를 눌러도, 대각선을 누르다 ↑/↓가 먼저 떨어져도 대각선으로 쳐져요.
-          땅에서 ↑와 세게치기를 같이 누르면 점프하면서 바로 스윙하고, 땅에서 ↑/↓ 없이 ←/→ + 세게치기는 다이빙이에요.
+          땅에서 ↑와 세게치기를 같이 누르면 점프하면서 바로 스윙하고, 땅에서 ↑/↓ 없이 ←/→ + 세게치기는 다이빙이에요.<br>
+          게임 배속은 코트 아래 <b>1배속·1.5배속</b> 버튼으로 바꿀 수 있어요. 온라인 대전에서는 한쪽이 바꾸면 상대 화면에도 같이 적용돼요.
+          다이빙(슬라이딩)할 때는 팔을 앞으로 모으고 다리를 뒤로 쭉 뻗어요.
         </p>
       </section>
 
@@ -258,7 +271,7 @@
           <div class="skill"><b>대각 찍기</b><div class="cmd">↓ + ←/→ + 세게치기</div><p>가로 20에 세로 +30 이상. 가장 빠르고 가파른 공격이에요. 뒤쪽 대각선(↓+뒤)도 되고, 땅에서 눌러도 다이빙으로 새지 않고 스윙해요.</p></div>
           <div class="skill"><b>위로 치기</b><div class="cmd">↑ + 세게치기</div><p>가로 10에 세로 −30 이상으로 솟구쳐 천장에 닿았다가 떨어져요. 땅에서 ↑와 세게치기를 같이 눌러도 돼요.</p></div>
           <div class="skill"><b>대각 위로 치기</b><div class="cmd">↑ + ←/→ + 세게치기</div><p>가로 20에 세로 −30 이상으로 멀리 날아가 상대 코트 뒤쪽을 노려요. 뒤쪽 대각선(↑+뒤)도 돼요.</p></div>
-          <div class="skill"><b>다이빙</b><div class="cmd">땅에서 ←/→ + 세게치기 (↓ 없이)</div><p>몸을 던져 멀리 떨어지는 공을 받아요. 착지 후 잠깐 일어나지 못해요.</p></div>
+          <div class="skill"><b>다이빙</b><div class="cmd">땅에서 ←/→ + 세게치기 (↓ 없이)</div><p>팔을 앞으로 모으고 다리를 뒤로 쭉 뻗어 슬라이딩하면서 멀리 떨어지는 공을 받아요. 착지 후 잠깐 일어나지 못해요.</p></div>
           <div class="skill"><b>받기</b><div class="cmd">몸으로 받기</div><p>몸에서 옆으로 떨어진 만큼 가로 속도가 생기고, 세로는 들어온 속도만큼(최소 15) 위로 튕겨요.</p></div>
         </div>
       </section>
@@ -331,6 +344,7 @@ var W=432,H=304,NET_X=216,NET_TOP=176,NET_BOT=192,NET_HALF=25;
 var GROUND_Y=244,BALL_GROUND_Y=252,BALL_R=20;
 var BOUNDS=[[32,184],[248,400]];
 var TICK_MS=40; /* 원본 25fps */
+var gameSpeed=1; /* 게임 배속: 1 또는 1.5. 온라인 대전에서는 양쪽 화면에 같이 적용돼요 */
 var SLOT_COUNT=12, SLOT_PREFIX="beongae-baegu-lobby-v1-slot-";
 
 function $(id){return document.getElementById(id)}
@@ -959,18 +973,40 @@ function drawCourt(t){
 }
 function drawPlayer(pl,side,t){
   var x=pl.x,y=pl.y;
-  /* 그림자 */
+  var flip=side===0?1:-1;
+  /* 슬라이딩(다이빙·착지): 진행 방향으로 몸을 눕혀요 */
+  var sliding=pl.state===3||pl.state===4;
+  var slideDir=pl.diveDir||flip;
+  /* 그림자 (슬라이딩할 때는 몸이 길어져 그림자도 길어져요) */
   var hgt=clamp((GROUND_Y-y)/140,0,1);
   ctx.fillStyle="rgba(120,80,10,"+(0.28-hgt*0.16)+")";
-  ctx.beginPath();ctx.ellipse(x,274,27-hgt*10,5.5-hgt*2,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x,274,(sliding?47:27)-hgt*10,5.5-hgt*2,0,0,7);ctx.fill();
 
   ctx.save();ctx.translate(x,y);
-  var flip=side===0?1:-1;
   var band=side===0?"#0e7fd6":"#ff6b4a"; /* 왼쪽 파랑, 오른쪽 코랄 머리띠로 구분 */
   var fur="#3a2e28",furDark="#241c17",furLight="#5a463a";
   var face="#c8a07d",muzzle="#e3c3a3",skin="#8f715c";
-  if(pl.state===3)ctx.rotate(flip*(pl.diveDir===flip?1.15:-1.15)*0.9);
-  if(pl.state===4||pl.state===6)ctx.rotate(flip*1.35);
+  if(sliding){
+    /* 뒤로 지나가는 속도선 */
+    ctx.strokeStyle="rgba(255,255,255,.75)";ctx.lineWidth=3;ctx.lineCap="round";
+    for(var si=0;si<3;si++){
+      var sy=-8+si*11,slen=18+((pl.frame*9+si*17)%16),sx1=-slideDir*(42+si*4);
+      ctx.beginPath();ctx.moveTo(sx1,sy);ctx.lineTo(sx1-slideDir*slen,sy);ctx.stroke();
+    }
+    /* 땅 가까이에서는 모래가 뒤로 튀어요 */
+    if(pl.y>=GROUND_Y-20){
+      ctx.fillStyle="rgba(214,164,72,.85)";
+      for(var di=0;di<7;di++){
+        var doff=(pl.frame*11+di*19)%30;
+        ctx.beginPath();
+        ctx.ellipse(-slideDir*(30+doff),25-((di*7+pl.frame*3)%9),3.5,2,0,0,7);
+        ctx.fill();
+      }
+    }
+  }
+  if(pl.state===3)ctx.rotate(slideDir*1.28); /* 거의 엎드린 자세로 날아가요 */
+  if(pl.state===4)ctx.rotate(slideDir*1.42); /* 착지 후에도 눕힌 채 미끄러져요 */
+  if(pl.state===6)ctx.rotate(flip*1.35);
   if(pl.state===5)ctx.translate(0,-Math.abs(Math.sin(pl.frame*.35))*10);
   if(pl.state===0)ctx.translate(0,Math.sin(pl.frame*.45)*1.1);
   var run=pl.state===0&&(pl.frame%10<5)?1:-1;
@@ -980,8 +1016,8 @@ function drawPlayer(pl,side,t){
   if(pl.state===2){frontFist=[flip*30,-36];backFist=[-flip*28,8]}
   else if(pl.state===5){frontFist=[flip*29,-37];backFist=[-flip*29,-37]}
   else if(pl.state===1){frontFist=[flip*32,-19];backFist=[-flip*29,12]}
-  else if(pl.state===3){frontFist=[flip*34,-8];backFist=[-flip*26,14]}
-  else if(pl.state===4||pl.state===6){frontFist=[flip*30,17];backFist=[-flip*28,19]}
+  else if(sliding){frontFist=[6,-56];backFist=[-6,-53]} /* 두 팔을 머리 앞으로 모아 쭉 뻗어요 */
+  else if(pl.state===6){frontFist=[flip*30,17];backFist=[-flip*28,19]}
   else{frontFist=[flip*31,13+run*4];backFist=[-flip*30,16-run*4]}
 
   function arm(shoulder,fist){
@@ -1001,17 +1037,30 @@ function drawPlayer(pl,side,t){
 
   /* 다리와 큰 발 */
   ctx.strokeStyle=furDark;ctx.lineWidth=11;ctx.lineCap="round";
-  ctx.beginPath();ctx.moveTo(-13,15);ctx.lineTo(-14+(pl.state===0?run*3:0),26);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(13,15);ctx.lineTo(14-(pl.state===0?run*3:0),26);ctx.stroke();
-  ctx.fillStyle=furDark;
-  [-1,1].forEach(function(s){
-    var fx=s*14+(pl.state===0?-s*run*3:0);
-    ctx.beginPath();ctx.ellipse(fx,29,12,5.5,0,0,7);ctx.fill();
-    ctx.strokeStyle=skin;ctx.lineWidth=1.6;
-    for(var toe=-1;toe<=1;toe++){
-      ctx.beginPath();ctx.moveTo(fx+toe*6,25.5);ctx.lineTo(fx+toe*6,29);ctx.stroke();
-    }
-  });
+  if(sliding){
+    /* 두 다리를 뒤로 쭉 펴고 모아 스트림라인 자세를 만들어요 */
+    ctx.beginPath();ctx.moveTo(-12,14);ctx.lineTo(-6,46);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(12,14);ctx.lineTo(6,48);ctx.stroke();
+    ctx.fillStyle=furDark;
+    [[-6,50],[6,52]].forEach(function(f){
+      ctx.beginPath();ctx.ellipse(f[0],f[1],5.5,10,0,0,7);ctx.fill();
+      ctx.strokeStyle=skin;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(f[0]-3,f[1]+2);ctx.lineTo(f[0]+3,f[1]+2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(f[0]-3,f[1]+6);ctx.lineTo(f[0]+3,f[1]+6);ctx.stroke();
+    });
+  }else{
+    ctx.beginPath();ctx.moveTo(-13,15);ctx.lineTo(-14+(pl.state===0?run*3:0),26);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(13,15);ctx.lineTo(14-(pl.state===0?run*3:0),26);ctx.stroke();
+    ctx.fillStyle=furDark;
+    [-1,1].forEach(function(s){
+      var fx=s*14+(pl.state===0?-s*run*3:0);
+      ctx.beginPath();ctx.ellipse(fx,29,12,5.5,0,0,7);ctx.fill();
+      ctx.strokeStyle=skin;ctx.lineWidth=1.6;
+      for(var toe=-1;toe<=1;toe++){
+        ctx.beginPath();ctx.moveTo(fx+toe*6,25.5);ctx.lineTo(fx+toe*6,29);ctx.stroke();
+      }
+    });
+  }
 
   /* 덩치 큰 몸통 */
   var body=ctx.createRadialGradient(-10,-8,8,0,8,42);
@@ -1192,7 +1241,7 @@ var netPrev=null,netCur=null,netCurAt=0;
 function viewState(){
   if(mode!=="guest"||!netCur)return G;
   if(!netPrev)return netCur;
-  var k=clamp((performance.now()-netCurAt)/TICK_MS,0,1);
+  var k=clamp((performance.now()-netCurAt)/(TICK_MS/gameSpeed),0,1);
   function lerp(a,b){return a+(b-a)*k}
   return{
     phase:netCur.phase,scores:netCur.scores,target:netCur.target,server:netCur.server,
@@ -1476,7 +1525,7 @@ function roomCard(room,mine){
   var info=document.createElement("div");info.className="info";
   var title=document.createElement("div");title.className="title";title.textContent=room.title;
   var meta=document.createElement("div");meta.className="meta";
-  meta.textContent="방장 "+room.host+" · "+room.target+"점 경기"+(mine?" · 내 방":"");
+  meta.textContent="방장 "+room.host+" · "+room.target+"점 경기"+(room.speed===1.5?" · 1.5배속":" · 1배속")+(mine?" · 내 방":"");
   info.appendChild(title);info.appendChild(meta);
   var state=document.createElement("span");
   state.className="state "+(room.status==="playing"?"playing":"waiting");
@@ -1496,7 +1545,7 @@ function roomCard(room,mine){
 function currentRoomInfo(){
   return{
     t:"room",slot:mySlot,title:roomTitleVal(),host:myNick(),
-    target:parseInt($("targetSel").value,10)||15,
+    target:parseInt($("targetSel").value,10)||15,speed:gameSpeed,
     status:guestConn?"playing":"waiting",createdAt:createdAt
   };
 }
@@ -1607,7 +1656,7 @@ function onHostConnection(conn){
       G.names=[myNick(),guestNick];
       resetMatch(currentRoomInfo().target);
       hostInfo=currentRoomInfo();
-      try{conn.send({t:"welcome",target:G.target,names:G.names})}catch(e){}
+      try{conn.send({t:"welcome",target:G.target,names:G.names,speed:gameSpeed})}catch(e){}
       blurGameFocus();
       setStatus(guestNick+" 님이 입장했어요 · 경기 시작! 세게치기는 스페이스바예요","on");
       toast(guestNick+" 님이 입장했어요. 경기 시작!");
@@ -1627,6 +1676,10 @@ function onHostConnection(conn){
       }
     }else if(data.t==="rematch"&&conn===guestConn){
       if(G.phase==="end"){resetMatch(G.target);updateScoreboard()}
+    }else if(data.t==="speed"&&conn===guestConn){
+      /* 상대가 배속을 바꾸면 방장 화면에도 같이 적용해요 (다음 상태 전송으로 상대에게도 확정돼요) */
+      applySpeed(data.speed);
+      toast("상대가 게임 배속을 "+speedLabel(gameSpeed)+"으로 바꿨어요");
     }
   });
 }
@@ -1704,6 +1757,7 @@ function joinRoom(room){
         blurGameFocus(); /* 입장 버튼 포커스를 풀어 스페이스바가 다시 누르지 않게 */
         netPrev=null;netCur=null;lastSentInput="";
         G.target=data.target;G.names=data.names;
+        applySpeed(data.speed);
         setStatus("입장 완료 · 경기 시작!","on");
         toast("입장했어요. 오른쪽 고릴라가 당신이고, 세게치기는 스페이스바예요");
         scrollToCourt();
@@ -1715,6 +1769,7 @@ function joinRoom(room){
         scanLobby(true);
       }else if(data.t==="state"&&mode==="guest"){
         netPrev=netCur;netCur=data.state;netCurAt=performance.now();
+        if(data.state.speed&&data.state.speed!==gameSpeed)applySpeed(data.state.speed);
         updateScoreboard();
       }
     });
@@ -1739,7 +1794,7 @@ function joinRoom(room){
 function serializeState(){
   return{
     phase:G.phase,scores:G.scores,target:G.target,server:G.server,
-    timer:G.timer,winner:G.winner,names:G.names,
+    timer:G.timer,winner:G.winner,names:G.names,speed:gameSpeed,
     players:G.players.map(function(p){
       return{x:p.x,y:p.y,vy:p.vy,state:p.state,frame:p.frame,facing:p.facing,diveDir:p.diveDir};
     }),
@@ -1837,9 +1892,33 @@ $("rematchBtn").addEventListener("click",function(){
   }
 });
 
+/* ================= 배속 설정 ================= */
+function speedLabel(v){return v===1.5?"1.5배속":"1배속"}
+function applySpeed(v){
+  gameSpeed=(v===1.5)?1.5:1;
+  $("speed1Btn").setAttribute("aria-pressed",String(gameSpeed===1));
+  $("speed15Btn").setAttribute("aria-pressed",String(gameSpeed===1.5));
+  if(typeof tickAcc==="number")tickAcc=Math.min(tickAcc,TICK_MS);
+}
+function chooseSpeed(v){
+  ensureAudio();
+  blurGameFocus(); /* 스페이스바 세게치기가 배속 버튼을 다시 누르지 않도록 */
+  if(gameSpeed===v)return;
+  applySpeed(v);
+  if(mode==="guest"&&hostConn){
+    try{hostConn.send({t:"speed",speed:gameSpeed})}catch(e){}
+    toast("게임 배속을 "+speedLabel(gameSpeed)+"으로 바꿨어요. 상대 화면에도 같이 적용돼요");
+  }else{
+    if(mode==="host")renderRooms(null); /* 내 방 카드의 배속 표시 갱신 */
+    toast("게임 배속을 "+speedLabel(gameSpeed)+"으로 바꿨어요");
+  }
+}
+$("speed1Btn").addEventListener("click",function(){chooseSpeed(1)});
+$("speed15Btn").addEventListener("click",function(){chooseSpeed(1.5)});
+
 /* ================= 메인 루프 ================= */
 var heartbeat=0;
-setInterval(function(){
+function mainStep(){
   if(mode==="host"){
     var gIn=guestConn?{x:guestInput.x,y:guestInput.y,p:guestInput.p,edge:guestEdgePending,buf:true}:ZERO_INPUT;
     if(guestConn&&guestEdgePending&&guestEdgeAim){gIn.aimX=guestEdgeAim.x;gIn.aimY=guestEdgeAim.y}
@@ -1861,7 +1940,23 @@ setInterval(function(){
   }else{ /* idle: 왼쪽 고릴라만 움직여 보며 조작을 익힐 수 있어요 */
     if(G.phase==="waiting")tick([myTickInput(),ZERO_INPUT]);
   }
-},TICK_MS);
+}
+/* 배속: 1배속이면 원본대로 40ms마다 한 틱, 1.5배속이면 같은 물리를
+   1.5배 자주 돌려요. 누적 방식으로 돌려서 1.5배속에서도 일정한 속도가 유지돼요. */
+var tickAcc=0,lastTickAt=performance.now();
+setInterval(function(){
+  var now=performance.now();
+  var dt=Math.min(now-lastTickAt,200);
+  lastTickAt=now;
+  tickAcc+=dt*gameSpeed;
+  var steps=0;
+  while(tickAcc>=TICK_MS&&steps<5){
+    tickAcc-=TICK_MS;
+    mainStep();
+    steps++;
+  }
+  if(steps>=5)tickAcc=0; /* 탭 전환 등으로 밀린 틱이 한꺼번에 몰리지 않게 */
+},10);
 
 requestAnimationFrame(render);
 updateScoreboard();
