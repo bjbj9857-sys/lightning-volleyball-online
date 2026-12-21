@@ -233,6 +233,7 @@
   }
 
   /* 연결 로그 */
+  .verbadge{display:inline-block;font-size:11.5px;font-weight:900;padding:3px 9px;border-radius:99px;background:var(--yellow);color:#5c4300;border:1.5px solid #e8b800;vertical-align:3px;margin-left:7px;white-space:nowrap}
   .logbox{margin-top:16px;border:1.5px solid var(--line);border-radius:14px;background:var(--panel2);padding:12px 14px}
   .logbox summary{cursor:pointer;font-weight:900;font-size:14.5px;min-height:28px}
   .logbox .note{margin-top:8px}
@@ -354,7 +355,7 @@
     </main>
 
     <aside class="card" aria-label="로비">
-      <h2>로비</h2>
+      <h2>로비<span class="verbadge" id="versionBadge">연결 v21 · 중계 우선</span></h2>
       <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 <b>내 방으로 바로 입장되는 초대 링크</b>가 생기고, 친구는 링크만 열면 돼요. 온라인 대전에서는 각자 자기 PC에서 <b>방향키 + 스페이스바(세게치기)</b>로 조작해요.</p>
 
       <button class="btn yellow wide" id="soloBtn" type="button">혼자 하기 · AI와 대전</button>
@@ -366,7 +367,7 @@
       </div>
       <div class="invitebox hidden" id="inviteJoinBox" style="margin:0 0 12px">
         <b>초대받은 방이 있어요</b>
-        <p>닉네임을 입력하고 아래 버튼을 누르면 그 방으로 바로 입장해요. 가만히 있으면 잠시 뒤 자동으로 입장해요. 직접 연결이 막히면 초대 링크에 담긴 우회 경로로 자동 재시도해요.</p>
+        <p>닉네임을 입력하고 아래 버튼을 누르면 그 방으로 바로 입장해요. 가만히 있으면 잠시 뒤 자동으로 입장해요. 웹소켓 중계 연결이 기본 경로라 직접 연결(UDP)이 막힌 망에서도 입장되고, 초대 링크에 담긴 다른 경로로도 자동 재시도해요.</p>
         <button class="btn yellow wide" id="inviteJoinBtn" type="button">초대받은 방 바로 입장</button>
       </div>
       <div class="row2">
@@ -439,6 +440,7 @@ var BOUNDS=[[32,184],[248,400]];
 var TICK_MS=40; /* 원본 25fps */
 var gameSpeed=1; /* 게임 배속: 1, 1.2 또는 1.5. 온라인 대전에서는 양쪽 화면에 같이 적용돼요 */
 var SLOT_COUNT=20, SLOT_PREFIX="beongae-baegu-lobby-v1-slot-";
+var APP_VERSION="v21"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
 
 function $(id){return document.getElementById(id)}
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
@@ -1633,6 +1635,8 @@ var scanning=false,scanGen=0,roomsFound=[],pendingProbes={},pendingJoins={},clai
 var hostInfo=null,createdAt=0;
 var inviteRoomId=null,inviteState="none",inviteAutoTimer=null;
 var inviteAltRoomId=null,altPeer=null,altRoomId=null,altPeerReady=false,altPeerPending=false;
+var inviteAltIds=[]; /* 초대 링크에 담긴 대체 경로 주소들 (alt·alt2·alt3) */
+var extraRelayPeers=[],extraAltIds=[]; /* 방장이 다른 중계 서버에도 열어 두는 추가 방 주소 */
 
 /* ---- 연결 로그 ----
    같은 IP에서만 되는 제한은 없어요. 다른 망에서는 WebRTC 직접 연결
@@ -1659,12 +1663,12 @@ function netLog(event,detail){
 }
 function netLogText(){
   return [
-    "밤티고릴라배구 연결 로그",
+    "밤티고릴라배구 연결 로그 ("+APP_VERSION+" · 중계 우선)",
     "생성: "+new Date().toLocaleString("ko-KR"),
     "브라우저: "+navigator.userAgent,
     "언어: "+(navigator.language||"-")+" / 온라인: "+navigator.onLine,
     "화면: "+window.innerWidth+"x"+window.innerHeight+" / 모드: "+mode,
-    "초대방: "+maskId(inviteRoomId)+" / 우회방: "+maskId(inviteAltRoomId||altRoomId),
+    "초대방: "+maskId(inviteRoomId)+" / 대체 경로: "+(inviteAltIds.length?inviteAltIds.map(maskId).join(", "):allAltIds().map(maskId).join(", ")||"-"),
     "----------------------------------------"
   ].concat(netLogLines).join("\n")+"\n";
 }
@@ -1696,7 +1700,7 @@ window.addEventListener("error",function(e){
 window.addEventListener("unhandledrejection",function(e){
   netLog("unhandled-rejection",{message:String((e.reason&&e.reason.message)||e.reason||"").slice(0,200)});
 });
-netLog("page-load",{invite:!!/[?&#]room=/.test(location.search+location.hash),online:navigator.onLine});
+netLog("page-load",{version:APP_VERSION,invite:!!/[?&#]room=/.test(location.search+location.hash),online:navigator.onLine});
 function attachIceLog(conn,label){
   try{
     var pc=conn&&conn.peerConnection;
@@ -1747,7 +1751,12 @@ function iceConfig(){
     {urls:"turn:us-0.turn.peerjs.com:3478",username:"peerjs",credential:"peerjsp"},
     {urls:"turn:eu-0.turn.peerjs.com:3478",username:"peerjs",credential:"peerjsp"},
     {urls:"turn:us-0.turn.peerjs.com:3478?transport=tcp",username:"peerjs",credential:"peerjsp"},
-    {urls:"turn:eu-0.turn.peerjs.com:3478?transport=tcp",username:"peerjs",credential:"peerjsp"}
+    {urls:"turn:eu-0.turn.peerjs.com:3478?transport=tcp",username:"peerjs",credential:"peerjsp"},
+    /* UDP가 막힌 망에서도 직접 연결을 시도할 수 있게 80·443 포트 TURN과
+       TLS(turns) 릴레이를 함께 넣어요. 그래도 막히면 중계 경로가 기본이에요. */
+    {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+    {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"},
+    {urls:"turns:openrelay.metered.ca:443?transport=tcp",username:"openrelayproject",credential:"openrelayproject"}
   ]}};
 }
 function destroySlotPeer(){
@@ -1758,6 +1767,8 @@ function destroyPeer(){
   destroySlotPeer();
   if(altPeer){try{altPeer.destroy()}catch(e){}}
   altPeer=null;altRoomId=null;altPeerReady=false;altPeerPending=false;
+  extraRelayPeers.forEach(function(x){try{x.peer.destroy()}catch(e){}});
+  extraRelayPeers=[];extraAltIds=[];
   if(lobbyTimer){clearInterval(lobbyTimer);lobbyTimer=null}
   if(peer){
     if(peer._failAttempt)peer._failAttempt();
@@ -1868,12 +1879,14 @@ RelayPeer.prototype._raceConnect=function(){
   var race={done:false,pending:RELAY_BROKERS.length,sockets:[]};
   this._raceSockets=race.sockets;
   netLog("relay-race-start",{brokers:RELAY_BROKERS.length});
-  RELAY_BROKERS.forEach(function(url,idx){
-    /* 443 브로커가 먼저 출발하도록 살짝 시차를 둬요 */
+  /* 실측으로 접속이 확인된 EMQX(2·4번)부터 출발시키고 나머지를 뒤에 둬요.
+     전부 동시에 시도해 먼저 CONNACK이 오는 곳으로 방을 열어요. */
+  var order=[2,4,3,0,6,1,5].filter(function(i){return i<RELAY_BROKERS.length});
+  order.forEach(function(idx,pos){
     setTimeout(function(){
       if(self.destroyed||race.done)return;
       self._connectOne(idx,race);
-    },idx*120);
+    },pos*100);
   });
 };
 RelayPeer.prototype._connectOne=function(idx,race){
@@ -1890,7 +1903,7 @@ RelayPeer.prototype._connectOne=function(idx,race){
   var connacked=false,failed=false,buf=new Uint8Array(0);
   var timer=setTimeout(function(){
     if(!connacked){try{ws.close()}catch(e){}}
-  },race?7000:4500);
+  },race?6000:3200);
   ws.onopen=function(){
     /* 접속이 끊기면 로비에 올린 내 방이 자동으로 지워지게 유언(will)을 걸어요 */
     var body=mqttJoinBytes([
@@ -1994,7 +2007,7 @@ RelayPeer.prototype._failover=function(){
   if(this.destroyed)return;
   this._tries++;
   if(this._wantBroker!==null){
-    if(this._tries>=3){this._emit("error",{type:"network",message:"relay-unavailable"});return}
+    if(this._tries>=2){this._emit("error",{type:"network",message:"relay-unavailable"});return}
   }else{
     this._tryIdx++;
     if(this._tryIdx>=RELAY_BROKERS.length){
@@ -2103,13 +2116,13 @@ RelayPeer.prototype.connect=function(remoteId,opts){
   var tries=0;
   conn._resendTimer=setInterval(function(){
     if(conn.open||conn._closed){clearInterval(conn._resendTimer);conn._resendTimer=null;return}
-    if(++tries>4){
+    if(++tries>3){
       clearInterval(conn._resendTimer);conn._resendTimer=null;
       if(!conn.open&&!conn._closed)conn._emit("error",new Error("relay-no-ack"));
       return;
     }
     sendOpen();
-  },2200);
+  },1500);
   return conn;
 };
 RelayPeer.prototype._handleEnvelope=function(env){
@@ -2260,15 +2273,16 @@ function startPeer(kind,brokerIdx,timeoutMs){
   });
 }
 function createPeerFor(want,brokerIdx){
-  if(want==="relay")return startPeer("relay",brokerIdx,16000);
+  if(want==="relay")return startPeer("relay",brokerIdx,14000);
   if(want==="cloud")return startPeer("cloud",null,7000);
-  /* 방 만들기·로비: 기본 연결 서버를 먼저 쓰고, 닿지 않으면
-     우회 연결로 방을 열어요. 예전에는 기본 서버가 막히면
-     "연결 서버에 닿지 못해 방을 열지 못했어요"에서 끝났어요. */
-  if(!peerAvailable())return startPeer("relay",null,16000);
-  return startPeer("cloud",null,4500).catch(function(err){
+  /* 방 만들기·로비의 기본 경로는 웹소켓 중계(MQTT)예요. 친구 망에서
+     WebRTC 직접 연결(UDP·STUN·TURN)이 막혀 있어도 중계로는 입장돼요.
+     중계 서버 전부 닿지 않을 때만 직접 연결(PeerJS)로 방을 열어요. */
+  return startPeer("relay",null,14000).catch(function(err){
     if(err&&err.message==="cancelled")throw err;
-    return startPeer("relay",null,16000);
+    if(!peerAvailable())throw err;
+    netLog("relay-primary-failed-fallback-cloud",{message:String((err&&err.message)||err||"").slice(0,160)});
+    return startPeer("cloud",null,7000);
   });
 }
 function peerMatchesWant(want,brokerIdx){
@@ -2276,7 +2290,7 @@ function peerMatchesWant(want,brokerIdx){
   if(!want)return true;
   if(peerTransport!==want)return false;
   if(want==="relay"&&brokerIdx!==null&&brokerIdx!==undefined&&
-     peer.brokerIdx!==null&&peer.brokerIdx!==brokerIdx)return false;
+     peer.brokerIdx!==brokerIdx)return false; /* 다른 중계 서버에 붙어 있으면 방장이 거기 없어요 */
   return true;
 }
 function ensurePeerNow(want,brokerIdx){
@@ -2417,7 +2431,7 @@ function renderRooms(list,msg){
     box.appendChild(roomCard(hostInfo,true));
     var p=document.createElement("p");p.className="note";
     p.textContent=peerTransport==="relay"
-      ?"연결 서버가 막혀 우회 연결로 방을 열었어요. 초대 링크를 열면 친구가 이 방으로 바로 입장해요."
+      ?"웹소켓 중계 연결로 방을 열었어요 ("+APP_VERSION+"). 초대 링크를 열면 친구가 이 방으로 바로 입장해요. 직접 연결이 막힌 망에서도 돼요."
       :(lobbyListed
         ?"초대 링크를 열면 친구가 이 방으로 바로 입장해요. 로비 목록에서도 이 방을 선택해 입장할 수 있어요."
         :"초대 링크를 열면 친구가 이 방으로 바로 입장해요. (로비 목록 등록은 아직 안 됐지만 초대 링크는 그대로 동작해요)");
@@ -2459,9 +2473,14 @@ function roomCard(room,mine){
 }
 
 /* ---- 방 만들기 (호스트) ---- */
+function allAltIds(){
+  /* 중계 경로를 직접 연결보다 앞에 둬요: UDP가 막힌 망에서 직접 연결을
+     먼저 시도하면 그만큼 입장이 늦어져요. */
+  return extraAltIds.concat(altRoomId?[altRoomId]:[]);
+}
 function currentRoomInfo(){
   return{
-    t:"room",slot:mySlot,hostId:(peer&&peer.id)||null,altId:altRoomId,title:roomTitleVal(),host:myNick(),
+    t:"room",slot:mySlot,hostId:(peer&&peer.id)||null,altId:allAltIds()[0]||null,altIds:allAltIds(),title:roomTitleVal(),host:myNick(),
     target:parseInt($("targetSel").value,10)||15,speed:gameSpeed,
     status:guestConn?(G.phase==="prestart"?"full":"playing"):"waiting",createdAt:createdAt,ts:Date.now()
   };
@@ -2534,6 +2553,9 @@ function claimLobbySlot(){
       if(mode==="host"&&peer&&peer.publishLobby){
         hostInfo=currentRoomInfo();
         peer.publishLobby(hostInfo);
+        extraRelayPeers.forEach(function(x){
+          if(x.id&&x.peer.publishLobby)x.peer.publishLobby(hostInfo);
+        });
       }
     };
     publish();
@@ -2575,13 +2597,58 @@ function onSlotConnection(conn){
 function updateInvitePathStatus(){
   var el=$("invitePathStatus");
   if(el){
-    el.textContent=altPeerReady
-      ?"방이 열렸어요. 직접 연결 + 우회 연결 두 경로가 모두 준비됐으니, 초대 링크를 복사해 친구에게 보내세요. 친구 망에서 하나가 막혀도 다른 경로로 자동 입장해요."
-      :(altPeerPending
-        ?"방이 열렸어요. 초대 링크를 지금 복사해 친구에게 보내도 돼요. 우회 경로는 뒤에서 추가로 여는 중이에요."
-        :"방이 열렸어요. 초대 링크를 복사해 친구에게 보내세요.");
+    var paths=1+allAltIds().length;
+    el.textContent="방이 열렸어요 ("+APP_VERSION+"). 초대 링크에 연결 경로 "+paths+"개가 담겼어요. 웹소켓 중계가 기본 경로라 직접 연결이 막힌 망에서도 입장되고, 하나가 막히면 다른 경로로 자동 재시도해요. 링크를 복사해 친구에게 보내세요.";
   }
   if(mode==="host"&&peer&&peer.id)$("inviteLinkText").textContent=currentInviteUrl();
+}
+/* 방장은 기본 중계 서버 외에 다른 중계 서버 두 곳에도 같은 방을 열어 둬요.
+   친구 망에서 특정 중계 서버·포트가 막혀 있어도 초대 링크의 다음 경로로
+   자동 입장할 수 있게요. 주소는 초대 링크 alt2·alt3에 담겨요. */
+function startExtraRelayPeers(){
+  if(mode!=="host"||peerTransport!=="relay"||extraRelayPeers.length)return;
+  var candidates=[2,4,3,0,6].filter(function(i){
+    return i<RELAY_BROKERS.length&&(!peer||peer.brokerIdx!==i);
+  }).slice(0,3);
+  netLog("extra-relay-start",{brokers:candidates,primaryBroker:(peer&&peer.brokerIdx)});
+  candidates.forEach(function(idx){
+    var p;
+    try{p=new RelayPeer(idx)}catch(e){return}
+    var entry={peer:p,idx:idx,id:null};
+    extraRelayPeers.push(entry);
+    var timer=setTimeout(function(){
+      if(!entry.id){
+        netLog("extra-relay-timeout",{broker:idx});
+        try{p.destroy()}catch(e){}
+        extraRelayPeers=extraRelayPeers.filter(function(x){return x!==entry});
+      }
+    },12000);
+    p.on("open",function(id){
+      clearTimeout(timer);
+      if(mode!=="host")return;
+      entry.id=id||p.id;
+      extraAltIds=extraRelayPeers.filter(function(x){return x.id}).map(function(x){return x.id});
+      netLog("extra-relay-ready",{broker:idx,id:maskId(entry.id),paths:1+allAltIds().length});
+      hostInfo=currentRoomInfo();
+      if(p.publishLobby)p.publishLobby(hostInfo);
+      updateInvitePathStatus();renderRooms(null);
+    });
+    p.on("connection",function(conn){
+      netLog("extra-relay-connection",{broker:idx,from:maskId(conn.peer),kind:(conn.metadata&&conn.metadata.kind)||"-"});
+      onHostConnection(conn);
+    });
+    p.on("error",function(err){
+      netLog("extra-relay-error",{broker:idx,type:(err&&err.type)||"-",message:String((err&&err.message)||err||"").slice(0,160)});
+      if(!entry.id){
+        clearTimeout(timer);
+        extraRelayPeers=extraRelayPeers.filter(function(x){return x!==entry});
+      }
+    });
+    p.on("disconnected",function(){
+      netLog("extra-relay-disconnected",{broker:idx,id:maskId(p.id)});
+      if(mode==="host"&&!p.destroyed){try{p.reconnect()}catch(e){}}
+    });
+  });
 }
 function startAltHostPeer(){
   if(altPeer||altPeerPending||mode!=="host")return;
@@ -2610,7 +2677,7 @@ function startAltHostPeer(){
     netLog("alt-host-ready",{alt:wantRelay?"relay":"cloud",id:maskId(altRoomId),broker:(p.brokerIdx===undefined?null:p.brokerIdx)});
     hostInfo=currentRoomInfo();
     updateInvitePathStatus();renderRooms(null);
-    if(!guestConn)toast("우회 경로도 열렸어요. 링크를 다시 복사하면 두 경로가 모두 들어가요");
+    if(!guestConn)toast("대체 경로도 열렸어요. 링크를 다시 복사하면 경로가 더 담겨요");
   });
   p.on("connection",function(conn){
     netLog("alt-host-connection",{from:maskId(conn.peer),kind:(conn.metadata&&conn.metadata.kind)||"-"});
@@ -2652,7 +2719,7 @@ $("hostBtn").addEventListener("click",function(){
   function progress(){
     var sec=Math.max(1,Math.round((Date.now()-startedAt)/1000));
     btn.textContent="방 만드는 중… ("+sec+"초) · 눌러서 취소";
-    setStatus("연결 서버에 붙는 중이에요… ("+sec+"초)","wait");
+    setStatus("중계 서버에 붙는 중이에요… ("+sec+"초)","wait");
   }
   progress();
   var iv=setInterval(progress,500);
@@ -2678,12 +2745,13 @@ $("hostBtn").addEventListener("click",function(){
     $("inviteBox").classList.remove("hidden");
     $("nick").disabled=true;$("roomTitle").disabled=true;$("targetSel").disabled=true;
     btn.disabled=true;btn.textContent="방이 열려 있어요";
-    setStatus(peerTransport==="relay"?"방 열림(우회 연결) · 친구가 들어오면 코트 한가운데 게임시작 버튼이 켜져요":"방 열림 · 친구가 들어오면 코트 한가운데 게임시작 버튼이 켜져요","wait");
+    setStatus(peerTransport==="relay"?"방 열림(중계 연결 "+APP_VERSION+") · 초대 링크를 복사해 친구에게 보내세요":"방 열림(직접 연결) · 초대 링크를 복사해 친구에게 보내세요","wait");
     renderRooms(null);updateScoreboard();
     blurGameFocus();
     netLog("host-room-open",{transport:peerTransport,id:maskId(peer&&peer.id),broker:(peer&&peer.brokerIdx===undefined?null:(peer&&peer.brokerIdx))});
     toast("방이 열렸어요. 초대 링크를 복사해 친구에게 보내세요");
-    startAltHostPeer(); /* 직접 연결이 막힌 친구도 들어올 수 있게 우회 경로도 열어요 */
+    startAltHostPeer(); /* 직접 연결 경로도 대체로 열어 둬요 */
+    startExtraRelayPeers(); /* 다른 중계 서버에도 방을 열어 초대 링크에 담아요 */
     claimLobbySlot(); /* 로비 목록 등록은 뒤에서 조용히 */
   }).catch(function(err){
     done();
@@ -2837,7 +2905,12 @@ var INVITE_URL="https://bjbj9857-sys.github.io/lightning-volleyball-online/";
 function currentInviteUrl(){
   if(mode!=="host"||!peer||!peer.id)return null;
   var url=INVITE_URL+"?room="+encodeURIComponent(peer.id);
-  if(altRoomId)url+="&alt="+encodeURIComponent(altRoomId);
+  var alts=allAltIds();
+  if(alts[0])url+="&alt="+encodeURIComponent(alts[0]);
+  if(alts[1])url+="&alt2="+encodeURIComponent(alts[1]);
+  if(alts[2])url+="&alt3="+encodeURIComponent(alts[2]);
+  if(alts[3])url+="&alt4="+encodeURIComponent(alts[3]);
+  url+="&v="+APP_VERSION.replace(/^v/,""); /* 옛 캐시 화면과 구분 + 캐시 우회 */
   return url;
 }
 function copyText(text,okMsg){
@@ -2862,7 +2935,7 @@ function copyInviteLink(){
   /* 우회 경로가 아직 여는 중이어도 방은 이미 열린 상태예요.
      지금 링크(직접 경로)로도 친구가 입장할 수 있으니 복사를 막지 않아요. */
   var url=currentInviteUrl();
-  netLog("invite-copy",{paths:altRoomId?2:1,primary:maskId(peer&&peer.id),alt:maskId(altRoomId)});
+  netLog("invite-copy",{version:APP_VERSION,paths:1+allAltIds().length,primary:maskId(peer&&peer.id),alts:allAltIds().map(maskId)});
   if(!url){
     toast("먼저 방을 만들어 주세요. 방 안에서 바로 입장되는 초대 링크를 복사할 수 있어요");
     $("hostBtn").focus();
@@ -2881,12 +2954,19 @@ $("copyInviteBtn").addEventListener("click",function(){
 
 /* ---- 방 입장 (게스트) ---- */
 function joinRoom(room){
-  joinById(room.hostId||slotId(room.slot),room.title,1,room.altId||null);
+  var queue=[room.hostId||slotId(room.slot)].concat(room.altIds||(room.altId?[room.altId]:[]));
+  joinById(queue[0],room.title,1,queue);
 }
-function joinById(hostId,title,attempt,altId){
+function joinById(hostId,title,attempt,altQueue){
   ensureAudio();
   attempt=attempt||1;
-  netLog("join-start",{attempt:attempt,to:maskId(hostId),alt:maskId(altId),
+  /* 초대 링크·로비에 담긴 연결 경로를 순서대로 시도해요.
+     기본은 웹소켓 중계라 UDP가 막힌 망에서도 입장돼요. */
+  var queue=[];
+  [hostId].concat(Array.isArray(altQueue)?altQueue:(altQueue?[altQueue]:[])).forEach(function(id){
+    if(id&&queue.indexOf(id)<0)queue.push(id);
+  });
+  netLog("join-start",{version:APP_VERSION,attempt:attempt,to:maskId(hostId),paths:queue.map(maskId),
     transport:relayBrokerOf(hostId)!==null?"relay":"cloud",broker:relayBrokerOf(hostId)});
   if(claiming){toast("방을 여는 중이에요. 잠시만 기다려 주세요");return}
   if(joining||mode!=="idle"||!hostId)return;
@@ -2897,19 +2977,15 @@ function joinById(hostId,title,attempt,altId){
   function fail(msg,retryable){
     joining=false;
     netLog("join-failed",{attempt:attempt,to:maskId(hostId),retryable:!!retryable,message:msg||"-"});
-    /* 다른 PC·다른 망에서는 첫 연결 협상이 실패하는 일이 잦아요.
-       초대 링크에 우회 주소가 있으면 그쪽으로 바꿔 다시 시도하고,
-       그래도 안 되면 원래 주소로 한 번 더 시도해요. */
-    var maxAttempt=altId?3:2;
+    /* 경로가 여러 개면 차례로 바꿔 시도하고, 마지막에 첫 경로를 한 번 더 시도해요. */
+    var maxAttempt=queue.length+1;
     if(retryable&&attempt<maxAttempt&&mode==="idle"){
-      var switchPath=!!(altId&&altId!==hostId);
-      var nextId=switchPath?altId:hostId;
-      var nextAlt=switchPath?hostId:altId;
-      setStatus(switchPath
-        ?"직접 연결이 닿지 않아 우회 경로로 다시 입장하는 중…"
-        :"연결이 닿지 않아 다시 시도하는 중…","wait");
-      netLog("join-retry",{nextAttempt:attempt+1,to:maskId(nextId),switched:switchPath});
-      setTimeout(function(){joinById(nextId,title,attempt+1,nextAlt)},600);
+      var nextId=queue[attempt%queue.length];
+      setStatus("다른 연결 경로로 다시 입장하는 중… ("+(attempt+1)+"번째 경로 · "+
+        (relayBrokerOf(nextId)!==null?"중계 연결":"직접 연결")+")","wait");
+      netLog("join-retry",{nextAttempt:attempt+1,to:maskId(nextId),
+        transport:relayBrokerOf(nextId)!==null?"relay":"cloud",broker:relayBrokerOf(nextId)});
+      setTimeout(function(){joinById(nextId,title,attempt+1,queue)},600);
       return;
     }
     if(isInvite){
@@ -2935,8 +3011,9 @@ function joinById(hostId,title,attempt,altId){
     }
     /* 릴레이를 거치는 연결은 협상에 10초 넘게 걸릴 수 있어요.
        예전 9초 제한에서는 닿기 직전에 포기해 버렸어요. */
-    var maxAttempt=altId?3:2;
-    var joinTimeoutMs=attempt<maxAttempt?9000:18000;
+    var maxAttempt=queue.length+1;
+    /* 중계 경로는 붙으면 바로 확인돼요. 오래 기다리지 않고 다음 경로로 넘어가요. */
+    var joinTimeoutMs=attempt<maxAttempt?(relayIdx!==null?7000:9000):15000;
     var timer=setTimeout(function(){
       if(!joined&&!finished){finished=true;cleanup();
         netLog("join-timeout",{attempt:attempt,to:maskId(hostId),timeoutMs:joinTimeoutMs,connOpen:!!conn.open});
@@ -2991,7 +3068,7 @@ function joinById(hostId,title,attempt,altId){
         finished=true;cleanup();
         joining=false;
         try{conn.close()}catch(e){}
-        joinById(data.hostId,title,1,altId);
+        joinById(data.hostId,title,1,[data.hostId].concat(queue));
       }else if(data.t==="full"){
         finished=true;cleanup();
         try{conn.close()}catch(e){}
@@ -3225,11 +3302,14 @@ updateScoreboard();
   var m=/[?&#]room=([A-Za-z0-9-]{1,64})/.exec(location.search+location.hash);
   if(m){
     inviteRoomId=/^\d{1,2}$/.test(m[1])?slotId(parseInt(m[1],10)):m[1];
-    var altMatch=/[?&#](?:alt|relay)=([A-Za-z0-9-]{1,64})/.exec(location.search+location.hash);
-    inviteAltRoomId=altMatch?altMatch[1]:null;
-    netLog("invite-link-opened",{room:maskId(inviteRoomId),alt:maskId(inviteAltRoomId),
-      roomTransport:relayBrokerOf(inviteRoomId)!==null?"relay":"cloud",
-      altTransport:inviteAltRoomId?(relayBrokerOf(inviteAltRoomId)!==null?"relay":"cloud"):"-"});
+    inviteAltIds=[];
+    ["alt","alt2","alt3","alt4","relay"].forEach(function(name){
+      var mm=new RegExp("[?&#]"+name+"=([A-Za-z0-9-]{1,64})").exec(location.search+location.hash);
+      if(mm&&inviteAltIds.indexOf(mm[1])<0)inviteAltIds.push(mm[1]);
+    });
+    inviteAltRoomId=inviteAltIds[0]||null;
+    netLog("invite-link-opened",{version:APP_VERSION,room:maskId(inviteRoomId),alts:inviteAltIds.map(maskId),
+      roomTransport:relayBrokerOf(inviteRoomId)!==null?"relay":"cloud"});
     inviteState="pending";
     $("inviteJoinBox").classList.remove("hidden");
     renderRooms(null,"초대받은 방에 입장 준비 중이에요…");
@@ -3241,7 +3321,7 @@ updateScoreboard();
     });
     inviteAutoTimer=setTimeout(function(){
       inviteAutoTimer=null;
-      joinById(inviteRoomId,"초대받은 방",1,inviteAltRoomId);
+      joinById(inviteRoomId,"초대받은 방",1,[inviteRoomId].concat(inviteAltIds));
     },1500);
   }else{
     scanLobby(false);
@@ -3249,7 +3329,7 @@ updateScoreboard();
 })();
 $("inviteJoinBtn").addEventListener("click",function(){
   if(inviteAutoTimer){clearTimeout(inviteAutoTimer);inviteAutoTimer=null}
-  if(inviteRoomId)joinById(inviteRoomId,"초대받은 방",1,inviteAltRoomId);
+  if(inviteRoomId)joinById(inviteRoomId,"초대받은 방",1,[inviteRoomId].concat(inviteAltIds));
 });
 setInterval(function(){
   if(mode==="idle"&&!document.hidden)scanLobby(false);
@@ -3269,6 +3349,12 @@ setInterval(function(){
     netLog("alt-host-reconnect",{id:maskId(altPeer.id)});
     try{altPeer.reconnect()}catch(e){}
   }
+  extraRelayPeers.forEach(function(x){
+    if(x.peer.disconnected&&!x.peer.destroyed){
+      netLog("extra-relay-reconnect",{broker:x.idx,id:maskId(x.peer.id)});
+      try{x.peer.reconnect()}catch(e){}
+    }
+  });
 },4000);
 /* 탭을 닫거나 새로고침할 때 슬롯을 바로 반납해요.
    안 그러면 서버에 방이 한동안 남아(좀비 슬롯) 다음 방 만들기를 막아요. */
