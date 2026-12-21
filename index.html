@@ -391,7 +391,7 @@
         <p>아래 링크를 친구에게 보내면, 친구는 링크를 여는 것만으로
            “<span id="inviteTitle"></span>” 방에 바로 입장해요. 로비에서 방을 찾을 필요가 없어요.</p>
         <p class="invitelink" id="inviteLinkText"></p>
-        <p class="note" id="invitePathStatus" style="margin:8px 0 10px">연결 경로를 준비하는 중이에요…</p>
+        <p class="note" id="invitePathStatus" style="margin:8px 0 10px">방이 열렸어요. 초대 링크를 복사해 친구에게 보내세요.</p>
         <div class="btns">
           <button class="btn yellow small" id="copyLinkBtn" type="button">초대 링크 복사</button>
           <button class="btn ghost small" id="copyInviteBtn" type="button">초대 문구+링크 복사</button>
@@ -1789,11 +1789,18 @@ function handlePeerError(err){
    방 주소가 mq<중계번호>-… 로 시작하면 우회 연결 방이고, 초대 링크를
    여는 친구도 같은 중계 서버로 자동 접속해요. 게임 메시지(입력·상태)는
    그대로 중계를 거치므로 방 만들기·입장·게임시작 흐름은 똑같아요. */
+/* 443 포트 브로커를 앞에 둬요. 8084·8884·8081 같은 비표준 포트는
+   공유기·회사망·통신사 망에서 막히는 경우가 많아서, 그 포트만 쓰던
+   예전 목록은 실제 브라우저에서 네 곳 모두 socket-error로 닫혔어요.
+   접속할 때는 아래 전부를 동시에 시도해 먼저 붙는 곳으로 방을 열어요. */
 var RELAY_BROKERS=[
+  "wss://mqtt.eclipseprojects.io/mqtt",
+  "wss://test.mosquitto.org/mqtt",
   "wss://broker.emqx.io:8084/mqtt",
-  "wss://broker-cn.emqx.io:8084/mqtt",
   "wss://broker.hivemq.com:8884/mqtt",
-  "wss://test.mosquitto.org:8081/mqtt"
+  "wss://broker-cn.emqx.io:8084/mqtt",
+  "wss://broker.connectmq.com:8084/mqtt",
+  "wss://test.mosquitto.org:8081/"
 ];
 var peerTransport=null,lobbyTimer=null,ensureInFlight=null;
 function relayBrokerOf(id){
@@ -1824,7 +1831,7 @@ function RelayPeer(wantBroker){
   var self=this;
   this.id=null;this.destroyed=false;this.disconnected=false;this.brokerIdx=null;
   this._handlers={};this._conns={};this._subs=[];
-  this._ws=null;this._buf=new Uint8Array(0);this._pktId=1;
+  this._ws=null;this._pktId=1;this._raceSockets=null;
   this._suffix=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
   this._wantBroker=(typeof wantBroker==="number")?wantBroker:null;
   this._tryIdx=this._wantBroker!==null?this._wantBroker:0;
@@ -1841,54 +1848,97 @@ RelayPeer.prototype._emit=function(ev,arg){
 };
 RelayPeer.prototype._inbox=function(id){return "bbv1/p/"+id};
 RelayPeer.prototype._connect=function(){
-  var self=this;
   if(this.destroyed)return;
+  /* 처음 붙을 때는 브로커 전부를 동시에 시도해 먼저 응답하는 곳을 써요.
+     하나씩 순서대로 기다리면 막힌 포트마다 몇 초씩 멈춰 "방이 안
+     만들어지는" 것처럼 보였어요. 초대 링크로 특정 브로커가 정해진
+     경우(게스트 입장·재연결)에는 그 브로커에만 붙어요. */
+  if(this._wantBroker===null&&this.brokerIdx===null&&!this._openedOnce){
+    this._raceConnect();
+    return;
+  }
   if(this._tryIdx>=RELAY_BROKERS.length){
     this._emit("error",{type:"network",message:"relay-unavailable"});
     return;
   }
-  this.id="mq"+this._tryIdx+"-"+this._suffix;
-  netLog("relay-connect-attempt",{broker:this._tryIdx,url:RELAY_BROKERS[this._tryIdx],id:maskId(this.id)});
+  this._connectOne(this._tryIdx,null);
+};
+RelayPeer.prototype._raceConnect=function(){
+  var self=this;
+  var race={done:false,pending:RELAY_BROKERS.length,sockets:[]};
+  this._raceSockets=race.sockets;
+  netLog("relay-race-start",{brokers:RELAY_BROKERS.length});
+  RELAY_BROKERS.forEach(function(url,idx){
+    /* 443 브로커가 먼저 출발하도록 살짝 시차를 둬요 */
+    setTimeout(function(){
+      if(self.destroyed||race.done)return;
+      self._connectOne(idx,race);
+    },idx*120);
+  });
+};
+RelayPeer.prototype._connectOne=function(idx,race){
+  var self=this;
+  if(this.destroyed)return;
+  var candidateId="mq"+idx+"-"+this._suffix;
+  if(!race)this.id=candidateId;
+  netLog("relay-connect-attempt",{broker:idx,url:RELAY_BROKERS[idx],id:maskId(candidateId),race:!!race});
   var ws;
-  try{ws=new WebSocket(RELAY_BROKERS[this._tryIdx],"mqtt")}
-  catch(e){this._failover();return}
-  this._ws=ws;this._buf=new Uint8Array(0);
+  try{ws=new WebSocket(RELAY_BROKERS[idx],"mqtt")}
+  catch(e){this._socketFailed(idx,race,null);return}
+  if(race)race.sockets.push(ws);else this._ws=ws;
   ws.binaryType="arraybuffer";
-  var connacked=false;
+  var connacked=false,failed=false,buf=new Uint8Array(0);
   var timer=setTimeout(function(){
     if(!connacked){try{ws.close()}catch(e){}}
-  },4500);
+  },race?7000:4500);
   ws.onopen=function(){
     /* 접속이 끊기면 로비에 올린 내 방이 자동으로 지워지게 유언(will)을 걸어요 */
     var body=mqttJoinBytes([
       mqttStrBytes("MQTT"),
       new Uint8Array([4,0x26,0,30]),
       mqttStrBytes("bbv-"+self._suffix),
-      mqttStrBytes("bbv1/lobby/"+self.id),
+      mqttStrBytes("bbv1/lobby/"+candidateId),
       mqttStrBytes("")
     ]);
     try{ws.send(mqttPacketBytes(0x10,body))}catch(e){}
   };
   ws.onmessage=function(ev){
+    if(race&&race.done&&self._ws!==ws)return; /* 경주에서 진 소켓 */
     var chunk=new Uint8Array(ev.data);
-    var buf=new Uint8Array(self._buf.length+chunk.length);
-    buf.set(self._buf,0);buf.set(chunk,self._buf.length);
-    self._buf=buf;
-    while(self._buf.length>=2){
-      var b=self._buf,mult=1,rl=0,pos=1,digit;
+    var joined=new Uint8Array(buf.length+chunk.length);
+    joined.set(buf,0);joined.set(chunk,buf.length);
+    buf=joined;
+    while(buf.length>=2){
+      var b=buf,mult=1,rl=0,pos=1,digit;
       do{
         if(pos>=b.length)return;
         digit=b[pos++];rl+=(digit&127)*mult;mult*=128;
       }while(digit&128);
       if(b.length<pos+rl)return; /* 아직 덜 도착한 패킷 */
       var type=b[0]&0xf0,payload=b.slice(pos,pos+rl);
-      self._buf=b.slice(pos+rl);
+      buf=b.slice(pos+rl);
       if(type===0x20){ /* CONNACK */
-        if(payload.length>=2&&payload[1]!==0){try{ws.close()}catch(e){}continue}
+        if(payload.length>=2&&payload[1]!==0){
+          netLog("relay-connack-refused",{broker:idx,code:payload[1]});
+          try{ws.close()}catch(e){}
+          continue;
+        }
+        if(connacked)continue;
+        if(race&&race.done){try{ws.close()}catch(e){}continue}
         connacked=true;clearTimeout(timer);
+        if(race){
+          race.done=true;
+          /* 진 소켓들은 바로 닫아요. 유언이 나가도 후보 주소의 로비
+             항목만 지워질 뿐, 확정된 방 주소와는 달라요. */
+          race.sockets.forEach(function(other){
+            if(other!==ws){try{other.close()}catch(e){}}
+          });
+          self._raceSockets=null;
+        }
+        self.id=candidateId;self._ws=ws;
         self.disconnected=false;self._openedOnce=true;
-        self.brokerIdx=self._tryIdx;self._tries=0;
-        netLog("relay-open",{broker:self.brokerIdx,id:maskId(self.id)});
+        self.brokerIdx=idx;self._tryIdx=idx;self._wantBroker=idx;self._tries=0;
+        netLog("relay-open",{broker:idx,id:maskId(self.id),race:!!race});
         self._sendSubscribe(self._inbox(self.id));
         for(var i=0;i<self._subs.length;i++)self._sendSubscribe(self._subs[i].topic);
         if(self._lobby&&typeof mode!=="undefined"&&mode==="host"){
@@ -1905,27 +1955,46 @@ RelayPeer.prototype._connect=function(){
       }
     }
   };
-  ws.onerror=function(){netLog("relay-socket-error",{broker:self._tryIdx});try{ws.close()}catch(e){}};
+  ws.onerror=function(){
+    netLog("relay-socket-error",{broker:idx,race:!!race});
+    try{ws.close()}catch(e){}
+  };
   ws.onclose=function(){
-    netLog("relay-socket-close",{broker:self._tryIdx,wasOpen:connacked||self._openedOnce,destroyed:self.destroyed});
     clearTimeout(timer);
-    if(self._ws===ws)self._ws=null;
+    netLog("relay-socket-close",{broker:idx,wasOpen:connacked,destroyed:self.destroyed,race:!!race});
     if(self.destroyed)return;
-    if(connacked||self._openedOnce){
+    if(connacked&&self._ws===ws){
       /* 열려 있다가 끊김: 같은 중계 서버로 다시 붙어요(방 주소 유지) */
+      self._ws=null;
       self.disconnected=true;
       self._emit("disconnected");
       self._scheduleReconnect();
-    }else{
-      self._failover();
+    }else if(!failed){
+      failed=true;
+      self._socketFailed(idx,race,ws);
     }
   };
+};
+RelayPeer.prototype._socketFailed=function(idx,race,ws){
+  if(this.destroyed)return;
+  if(race){
+    if(race.done)return;
+    race.pending--;
+    netLog("relay-race-failed",{broker:idx,pending:race.pending});
+    if(race.pending<=0){
+      this._raceSockets=null;
+      this._emit("error",{type:"network",message:"relay-unavailable"});
+    }
+    return;
+  }
+  if(this._ws===ws)this._ws=null;
+  this._failover();
 };
 RelayPeer.prototype._failover=function(){
   if(this.destroyed)return;
   this._tries++;
   if(this._wantBroker!==null){
-    if(this._tries>=2){this._emit("error",{type:"network",message:"relay-unavailable"});return}
+    if(this._tries>=3){this._emit("error",{type:"network",message:"relay-unavailable"});return}
   }else{
     this._tryIdx++;
     if(this._tryIdx>=RELAY_BROKERS.length){
@@ -2140,6 +2209,10 @@ RelayPeer.prototype.destroy=function(){
     conn._closed=true;
     if(conn._resendTimer)clearInterval(conn._resendTimer);
   });
+  if(this._raceSockets){
+    this._raceSockets.forEach(function(ws){try{ws.close()}catch(e){}});
+    this._raceSockets=null;
+  }
   if(this._ws){
     try{this._ws.send(new Uint8Array([0xe0,0]))}catch(e){}
     try{this._ws.close()}catch(e){}
@@ -2503,10 +2576,10 @@ function updateInvitePathStatus(){
   var el=$("invitePathStatus");
   if(el){
     el.textContent=altPeerReady
-      ?"직접 연결 + 우회 연결, 두 경로가 준비됐어요. 친구 망에서 하나가 막혀도 다른 경로로 자동 입장해요. 이제 초대 링크를 복사해 보내세요."
+      ?"방이 열렸어요. 직접 연결 + 우회 연결 두 경로가 모두 준비됐으니, 초대 링크를 복사해 친구에게 보내세요. 친구 망에서 하나가 막혀도 다른 경로로 자동 입장해요."
       :(altPeerPending
-        ?"우회 연결 경로를 준비하는 중이에요. 준비 완료 문구가 뜨면 초대 링크를 복사해 보내세요."
-        :"연결 경로는 하나만 준비됐어요. 그래도 초대 링크로 입장할 수 있어요.");
+        ?"방이 열렸어요. 초대 링크를 지금 복사해 친구에게 보내도 돼요. 우회 경로는 뒤에서 추가로 여는 중이에요."
+        :"방이 열렸어요. 초대 링크를 복사해 친구에게 보내세요.");
   }
   if(mode==="host"&&peer&&peer.id)$("inviteLinkText").textContent=currentInviteUrl();
 }
@@ -2537,7 +2610,7 @@ function startAltHostPeer(){
     netLog("alt-host-ready",{alt:wantRelay?"relay":"cloud",id:maskId(altRoomId),broker:(p.brokerIdx===undefined?null:p.brokerIdx)});
     hostInfo=currentRoomInfo();
     updateInvitePathStatus();renderRooms(null);
-    if(!guestConn)toast("우회 연결 경로까지 준비됐어요. 이제 초대 링크를 복사해 보내세요");
+    if(!guestConn)toast("우회 경로도 열렸어요. 링크를 다시 복사하면 두 경로가 모두 들어가요");
   });
   p.on("connection",function(conn){
     netLog("alt-host-connection",{from:maskId(conn.peer),kind:(conn.metadata&&conn.metadata.kind)||"-"});
@@ -2609,7 +2682,7 @@ $("hostBtn").addEventListener("click",function(){
     renderRooms(null);updateScoreboard();
     blurGameFocus();
     netLog("host-room-open",{transport:peerTransport,id:maskId(peer&&peer.id),broker:(peer&&peer.brokerIdx===undefined?null:(peer&&peer.brokerIdx))});
-    toast("방이 열렸어요. 우회 경로 준비 완료 문구가 뜨면 초대 링크를 복사해 보내세요");
+    toast("방이 열렸어요. 초대 링크를 복사해 친구에게 보내세요");
     startAltHostPeer(); /* 직접 연결이 막힌 친구도 들어올 수 있게 우회 경로도 열어요 */
     claimLobbySlot(); /* 로비 목록 등록은 뒤에서 조용히 */
   }).catch(function(err){
@@ -2786,11 +2859,8 @@ function fallbackCopy(text){
   return ok;
 }
 function copyInviteLink(){
-  if(mode==="host"&&altPeerPending){
-    toast("우회 연결 경로를 준비하는 중이에요. 준비 완료 문구가 뜨면 다시 복사해 주세요");
-    netLog("invite-copy-waiting-alt");
-    return;
-  }
+  /* 우회 경로가 아직 여는 중이어도 방은 이미 열린 상태예요.
+     지금 링크(직접 경로)로도 친구가 입장할 수 있으니 복사를 막지 않아요. */
   var url=currentInviteUrl();
   netLog("invite-copy",{paths:altRoomId?2:1,primary:maskId(peer&&peer.id),alt:maskId(altRoomId)});
   if(!url){
@@ -2803,7 +2873,6 @@ function copyInviteLink(){
 $("copyLinkBtn").addEventListener("click",copyInviteLink);
 $("copyLinkBtnLobby").addEventListener("click",copyInviteLink);
 $("copyInviteBtn").addEventListener("click",function(){
-  if(mode==="host"&&altPeerPending){copyInviteLink();return}
   var url=currentInviteUrl();
   if(!url){copyInviteLink();return}
   var text="밤티고릴라배구 하자! 이 링크를 열면 바로 내 방으로 입장돼.\n"+url;
