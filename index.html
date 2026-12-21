@@ -157,6 +157,11 @@
   .invitebox b{display:block;margin-bottom:4px;font-size:15px}
   .invitebox p{margin:0 0 11px;font-size:13.5px;line-height:1.6;color:var(--ink)}
   .invitebox .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .invitelink{
+    font-size:13px;font-weight:700;color:var(--blue-d);word-break:break-all;
+    background:var(--panel);border:1.5px solid var(--line);border-radius:10px;
+    padding:9px 11px;user-select:all;-webkit-user-select:all;
+  }
 
   /* 기술표 */
   .skills{margin-top:14px}
@@ -194,8 +199,8 @@
 <div class="wrap">
 
   <section class="steps" aria-label="친구 초대 방법">
-    <div class="step"><div class="n">1</div><div><b>방을 만들면 로비에 열려요</b><span>아래에서 “방 만들고 로비에 열기”를 누르세요. 방 코드 입력은 필요 없어요.</span></div></div>
-    <div class="step"><div class="n">2</div><div><b>이 페이지 링크를 친구에게 보내세요</b><span>페이지의 공유 버튼으로 링크를 보내면 친구가 같은 로비로 들어옵니다.</span></div></div>
+    <div class="step"><div class="n">1</div><div><b>혼자 하거나 방을 만드세요</b><span>AI와 바로 대전할 수도 있고, “방 만들고 로비에 열기”로 친구와 할 수도 있어요.</span></div></div>
+    <div class="step"><div class="n">2</div><div><b>게임초대 링크를 복사해 보내세요</b><span>“게임초대 링크 복사” 버튼을 누르면 링크가 복사돼요.</span></div></div>
     <div class="step"><div class="n">3</div><div><b>친구가 로비에서 방을 선택해 입장</b><span>열린 방 목록에서 내 방을 눌러 입장하면 바로 1대1 경기가 시작돼요.</span></div></div>
   </section>
 
@@ -235,30 +240,34 @@
         <p class="keys" id="keysHelp">
           <b>조작</b> · 이동 <kbd>←</kbd><kbd>→</kbd> 또는 <kbd>D</kbd><kbd>G</kbd> · 점프 <kbd>↑</kbd> 또는 <kbd>R</kbd> ·
           아래 <kbd>↓</kbd> 또는 <kbd>V</kbd> · 세게치기 <kbd>Enter</kbd> 또는 <kbd>Z</kbd><br>
-          공은 몸에 닿으면 자동으로 튕겨요. 공중에서 세게치기를 누른 뒤 공이 닿는 순간 누르고 있는 방향키로 스파이크 각도가 정해지고,
-          땅에서 방향키 + 세게치기는 다이빙이에요.
+          공은 몸에 닿으면 자동으로 튕겨요. <b>땅에서 ↑와 세게치기를 같이 누르면</b> 점프하면서 바로 스윙해요.
+          ↑를 계속 누른 채 공이 닿으면 위로 쳐지고, 닿는 순간 누르고 있는 방향키로 각도가 정해져요.
+          땅에서 ←/→ + 세게치기는 다이빙이에요.
         </p>
       </section>
 
       <section class="card skills" aria-label="스파이크 기술">
         <h2>원본 그대로, 여섯 가지 스파이크</h2>
-        <p class="sub">점프한 뒤 세게치기를 눌러 스윙을 시작하고, 공이 몸에 닿는 순간 방향키를 누르고 있으면 아래 각도로 날아가요. 양쪽 다 AI가 아니라 사람이 직접 움직입니다.</p>
+        <p class="sub">점프한 뒤 세게치기를 눌러 스윙을 시작하고, 공이 몸에 닿는 순간 방향키를 누르고 있으면 아래 각도로 날아가요. 위·아래 강타의 세로 속도는 들어온 공 속도의 두 배(최소 30)예요.</p>
         <div class="skillgrid">
-          <div class="skill"><b>느린 공</b><div class="cmd">세게치기만</div><p>천천히 포물선을 그리며 네트 앞에 떨어져요. 타이밍을 뺏는 용도예요.</p></div>
-          <div class="skill"><b>직선 공격</b><div class="cmd">← 또는 → + 세게치기</div><p>두 배 빠른 속도로 수평으로 날아가 코너를 노려요.</p></div>
-          <div class="skill"><b>수직 찍기</b><div class="cmd">↓ + 세게치기</div><p>가파르게 내리꽂혀 네트 바로 앞에 떨어져요.</p></div>
-          <div class="skill"><b>대각 찍기</b><div class="cmd">↓ + ←/→ + 세게치기</div><p>빠르고 비스듬하게 꽂히는 가장 공격적인 각도예요.</p></div>
-          <div class="skill"><b>띄우기</b><div class="cmd">↑ + 세게치기</div><p>높이 떠올라 천장에 닿고 천천히 떨어져요. 블로킹을 피할 때 써요.</p></div>
-          <div class="skill"><b>대각 띄우기</b><div class="cmd">↑ + ←/→ + 세게치기</div><p>빠르게 멀리 날아가 상대 코트 뒤쪽에 떨어져요.</p></div>
+          <div class="skill"><b>수평 강타</b><div class="cmd">세게치기만</div><p>가로 속도 10, 세로 속도 0으로 쭉 날아가요. 중력 때문에 조금씩 떨어져요.</p></div>
+          <div class="skill"><b>빠른 수평 강타</b><div class="cmd">← 또는 → + 세게치기</div><p>가로 속도가 두 배인 20이 돼요. 어느 쪽 방향키든 상대 쪽으로 날아가요.</p></div>
+          <div class="skill"><b>아래로 찍기</b><div class="cmd">↓ + 세게치기</div><p>가로 10에 세로 +30 이상으로 내리꽂혀요. 들어온 공이 빠를수록 더 세게 꽂혀요.</p></div>
+          <div class="skill"><b>대각 찍기</b><div class="cmd">↓ + ←/→ + 세게치기</div><p>가로 20에 세로 +30 이상. 가장 빠르고 가파른 공격이에요.</p></div>
+          <div class="skill"><b>위로 치기</b><div class="cmd">↑ + 세게치기</div><p>가로 10에 세로 −30 이상으로 솟구쳐 천장에 닿았다가 떨어져요. 땅에서 ↑와 세게치기를 같이 눌러도 돼요.</p></div>
+          <div class="skill"><b>대각 위로 치기</b><div class="cmd">↑ + ←/→ + 세게치기</div><p>가로 20에 세로 −30 이상으로 멀리 날아가 상대 코트 뒤쪽을 노려요.</p></div>
           <div class="skill"><b>다이빙</b><div class="cmd">땅에서 ←/→ + 세게치기</div><p>몸을 던져 멀리 떨어지는 공을 받아요. 착지 후 잠깐 일어나지 못해요.</p></div>
-          <div class="skill"><b>받기 각도</b><div class="cmd">몸으로 받기</div><p>몸 가운데에 맞을수록 높이, 가장자리에 맞을수록 옆으로 빠르게 튕겨요.</p></div>
+          <div class="skill"><b>받기</b><div class="cmd">몸으로 받기</div><p>몸에서 옆으로 떨어진 만큼 가로 속도가 생기고, 세로는 들어온 속도만큼(최소 15) 위로 튕겨요.</p></div>
         </div>
       </section>
     </main>
 
     <aside class="card" aria-label="로비">
       <h2>로비</h2>
-      <p class="sub">방을 만들면 이 로비에 공개 방으로 열리고, 링크로 들어온 친구가 목록에서 선택해 입장해요.</p>
+      <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 로비에 공개 방으로 열리고, 초대 링크로 들어온 친구가 목록에서 선택해 입장해요.</p>
+
+      <button class="btn yellow wide" id="soloBtn" type="button">혼자 하기 · AI와 대전</button>
+      <p class="note" id="soloNote">바로 시작해요. 왼쪽 고릴라가 당신이고, 오른쪽은 원본 방식대로 움직이는 AI예요.</p>
 
       <div class="field">
         <label for="nick">내 닉네임</label>
@@ -279,13 +288,16 @@
         </div>
       </div>
       <button class="btn wide" id="hostBtn" type="button">방 만들고 로비에 열기</button>
+      <button class="btn ghost wide" id="copyLinkBtnLobby" type="button" style="margin-top:8px">게임초대 링크 복사</button>
 
       <div class="invitebox hidden" id="inviteBox">
         <b>방이 로비에 열렸어요</b>
-        <p>이제 <b>이 페이지 링크</b>를 친구에게 보내세요. 친구는 링크로 들어와 로비 목록에서
-           “<span id="inviteTitle"></span>” 방을 선택해 입장하면 돼요. 초대 문구를 같이 보내면 더 찾기 쉬워요.</p>
+        <p>아래 버튼을 누르면 <b>게임초대 링크가 복사</b>돼요. 친구에게 보내면 친구는 링크로 들어와 로비 목록에서
+           “<span id="inviteTitle"></span>” 방을 선택해 입장하면 돼요.</p>
+        <p class="invitelink" id="inviteLinkText">https://bjbj9857-sys.github.io/lightning-volleyball-online/</p>
         <div class="btns">
-          <button class="btn yellow small" id="copyInviteBtn" type="button">초대 문구 복사</button>
+          <button class="btn yellow small" id="copyLinkBtn" type="button">게임초대 링크 복사</button>
+          <button class="btn ghost small" id="copyInviteBtn" type="button">초대 문구+링크 복사</button>
           <button class="btn ghost small" id="closeRoomBtn" type="button">방 닫기</button>
         </div>
       </div>
@@ -324,61 +336,121 @@ function clamp(v,a,b){return v<a?a:(v>b?b:v)}
 function trunc(v){return v<0?Math.ceil(v):Math.floor(v)}
 
 /* ================= 게임 상태 ================= */
-function newPlayer(side){return{x:side?324:108,y:GROUND_Y,vy:0,state:0,frame:0,facing:side?-1:1,diveDir:0,cool:0,prevPower:false}}
+function newPlayer(side){
+  return{x:side?396:36,y:GROUND_Y,vy:0,state:0,frame:0,facing:side?-1:1,
+    diveDir:0,delay:0,lying:-1,collided:false,
+    boldness:Math.floor(Math.random()*5),standBy:0,gameEnded:false,isWinner:false};
+}
+function freshBall(x,y,vy){
+  return{x:x,y:y,vx:0,vy:vy,power:false,rot:0,fineRot:0,
+    prevX:x,prevY:y,prevPrevX:x,prevPrevY:y,expectedX:x};
+}
 var G={
   phase:"waiting", /* waiting|ready|play|point|end */
   scores:[0,0],target:15,server:0,timer:0,winner:-1,
   players:[newPlayer(0),newPlayer(1)],
-  ball:{x:216,y:64,vx:0,vy:0,power:false,rot:0},
+  ball:freshBall(56,27,0),
   names:["왼쪽 고릴라","오른쪽 고릴라"]
 };
-var trail=[];
-function resetRally(readyFrames){
+function resetWaiting(){
+  G.phase="waiting";G.scores=[0,0];G.server=0;G.winner=-1;G.timer=0;
   G.players=[newPlayer(0),newPlayer(1)];
-  G.ball.x=G.server?324:108; G.ball.y=36; G.ball.vx=0; G.ball.vy=1; G.ball.power=false;
-  trail.length=0;
-  G.phase="ready"; G.timer=readyFrames||38; G.winner=-1;
+  G.ball=freshBall(56,27,0);
 }
-function resetMatch(target,readyFrames){
-  G.scores=[0,0]; G.target=target; G.server=0;
-  resetRally(readyFrames||75);
+/* 원본 서브: 득점한 쪽 뒤쪽 위 (56 또는 376, 0)에서 공이 떨어지고,
+   선수는 양쪽 끝 (36 / 396)에서 시작해요. */
+function resetRally(){
+  var stand=[G.players[0].standBy,G.players[1].standBy];
+  G.players=[newPlayer(0),newPlayer(1)];
+  G.players[0].standBy=stand[0];G.players[1].standBy=stand[1];
+  G.ball=freshBall(G.server?376:56,0,1);
+  calculateExpectedLanding();
+  G.phase="ready";G.timer=30;G.winner=-1;
+  clearEdgeLatches();
+}
+function resetMatch(target){
+  G.scores=[0,0];G.target=target;G.server=0;
+  resetRally();
 }
 
 /* ================= 입력 ================= */
 var keys={};
 var touch={left:false,right:false,up:false,down:false,hit:false};
+/* 세게치기는 누른 순간 한 번만 입력돼요(원본 방식). 틱 사이에 눌렀다 떼도
+   놓치지 않도록 눌림을 래치해 다음 틱에 전달합니다. */
+var edgeLatch={left:false,arrow:false,touch:false};
+function clearEdgeLatches(){edgeLatch.left=edgeLatch.arrow=edgeLatch.touch=false}
+function consumeEdges(){
+  var e={left:edgeLatch.left,arrow:edgeLatch.arrow,touch:edgeLatch.touch};
+  clearEdgeLatches();
+  return e;
+}
 function isFormTarget(e){
   var t=e.target; return t&&(t.tagName==="INPUT"||t.tagName==="SELECT"||t.tagName==="TEXTAREA");
 }
-var GAME_KEYS=["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter","KeyD","KeyG","KeyR","KeyV","KeyF","KeyZ","Space"];
+var GAME_KEYS=["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter","NumpadEnter","KeyD","KeyG","KeyR","KeyV","KeyF","KeyZ"];
 document.addEventListener("keydown",function(e){
   if(isFormTarget(e))return;
   if(GAME_KEYS.indexOf(e.code)>=0)e.preventDefault();
+  if(!e.repeat){
+    if(e.code==="KeyZ")edgeLatch.left=true;
+    if(e.code==="Enter"||e.code==="NumpadEnter")edgeLatch.arrow=true;
+  }
   if(!keys[e.code]){keys[e.code]=true;inputChanged();}
+  else if(!e.repeat&&(e.code==="KeyZ"||e.code==="Enter"||e.code==="NumpadEnter"))inputChanged();
 });
 document.addEventListener("keyup",function(e){
   if(keys[e.code]){keys[e.code]=false;inputChanged();}
 });
-window.addEventListener("blur",function(){keys={};for(var k in touch)touch[k]=false;syncTouchBtns();inputChanged();});
+window.addEventListener("blur",function(){
+  keys={};for(var k in touch)touch[k]=false;
+  clearEdgeLatches();syncTouchBtns();inputChanged();
+});
 
+/* 원본 우선순위: 왼쪽이 오른쪽보다, 위가 아래보다 먼저예요. */
 function inputLeftSet(){ /* D R G V F Z (F = 아래+오른쪽, 원본 방식) */
-  var x=(keys.KeyG||keys.KeyF?1:0)-(keys.KeyD?1:0);
-  var y=keys.KeyR?-1:((keys.KeyV||keys.KeyF)?1:0);
-  return{x:x,y:y,p:!!keys.KeyZ};
+  return{
+    x:keys.KeyD?-1:((keys.KeyG||keys.KeyF)?1:0),
+    y:keys.KeyR?-1:((keys.KeyV||keys.KeyF)?1:0),
+    p:!!keys.KeyZ,edge:false
+  };
 }
 function inputArrowSet(){
-  var x=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0);
-  var y=keys.ArrowUp?-1:(keys.ArrowDown?1:0);
-  return{x:x,y:y,p:!!(keys.Enter||keys.NumpadEnter)};
+  return{
+    x:keys.ArrowLeft?-1:(keys.ArrowRight?1:0),
+    y:keys.ArrowUp?-1:(keys.ArrowDown?1:0),
+    p:!!(keys.Enter||keys.NumpadEnter),edge:false
+  };
 }
 function inputTouch(){
-  return{x:(touch.right?1:0)-(touch.left?1:0),y:touch.up?-1:(touch.down?1:0),p:touch.hit};
+  return{
+    x:touch.left?-1:(touch.right?1:0),
+    y:touch.up?-1:(touch.down?1:0),
+    p:touch.hit,edge:false
+  };
 }
 function mergeInput(a,b){
-  return{x:a.x!==0?a.x:b.x,y:a.y!==0?a.y:b.y,p:a.p||b.p};
+  return{
+    x:(a.x===-1||b.x===-1)?-1:((a.x===1||b.x===1)?1:0),
+    y:(a.y===-1||b.y===-1)?-1:((a.y===1||b.y===1)?1:0),
+    p:a.p||b.p,edge:false
+  };
 }
-function myInput(){ /* 온라인에서 내 캐릭터: 두 키 세트 + 터치 모두 사용 가능 */
+function myInput(){ /* 온라인/혼자하기에서 내 캐릭터: 두 키 세트 + 터치 모두 사용 가능 */
   return mergeInput(mergeInput(inputLeftSet(),inputArrowSet()),inputTouch());
+}
+function myTickInput(){
+  var inp=myInput(),e=consumeEdges();
+  inp.edge=e.left||e.arrow||e.touch;
+  return inp;
+}
+function localTickInputs(){
+  var e=consumeEdges();
+  var left=mergeInput(inputLeftSet(),inputTouch());
+  left.edge=e.left||e.touch;
+  var right=inputArrowSet();
+  right.edge=e.arrow;
+  return[left,right];
 }
 var touchBtns=document.querySelectorAll("[data-touch]");
 function syncTouchBtns(){
@@ -386,7 +458,11 @@ function syncTouchBtns(){
 }
 touchBtns.forEach(function(b){
   var name=b.getAttribute("data-touch");
-  function on(e){e.preventDefault();touch[name]=true;syncTouchBtns();inputChanged();ensureAudio();}
+  function on(e){
+    e.preventDefault();
+    if(name==="hit"&&!touch.hit)edgeLatch.touch=true;
+    touch[name]=true;syncTouchBtns();inputChanged();ensureAudio();
+  }
   function off(e){e.preventDefault();touch[name]=false;syncTouchBtns();inputChanged();}
   b.addEventListener("pointerdown",on);
   b.addEventListener("pointerup",off);
@@ -395,169 +471,252 @@ touchBtns.forEach(function(b){
   b.addEventListener("contextmenu",function(e){e.preventDefault()});
 });
 
-/* ================= 물리 (호스트/로컬에서만 실행) ================= */
-function movePlayer(pl,side,input,canAct){
-  if(pl.cool>0)pl.cool--;
-  var powerEdge=input.p&&!pl.prevPower;
-  pl.prevPower=input.p;
-  if(pl.state===5||pl.state===6){pl.frame++;return}
+/* ================= 물리 (원본과 같은 순서·수치) =================
+   한 틱(25fps) 순서: 공 이동 → 선수 이동 → 공-선수 충돌.
+   위로 치기 세로 속도는 들어온 공 속도의 두 배(최소 30)이고,
+   땅에서 ↑+세게치기를 같이 누르면 점프와 동시에 스윙이 시작돼요. */
+function simulateLanding(copy){
+  for(var i=0;i<1000;i++){
+    var futureX=copy.x+copy.vx;
+    if(futureX<BALL_R||futureX>W)copy.vx=-copy.vx;
+    if(copy.y+copy.vy<0)copy.vy=1;
+    if(Math.abs(copy.x-NET_X)<NET_HALF&&copy.y>NET_TOP){
+      if(copy.y<NET_BOT){
+        if(copy.vy>0)copy.vy=-copy.vy;
+      }else{
+        copy.vx=copy.x<NET_X?-Math.abs(copy.vx):Math.abs(copy.vx);
+      }
+    }
+    copy.y+=copy.vy;
+    if(copy.y>BALL_GROUND_Y)break;
+    copy.x+=copy.vx;
+    copy.vy+=1;
+  }
+  return copy.x;
+}
+function calculateExpectedLanding(){
+  var b=G.ball;
+  b.expectedX=simulateLanding({x:b.x,y:b.y,vx:b.vx,vy:b.vy});
+}
+function expectedWhenPowerHit(xDir,yDir){
+  var b=G.ball;
+  return simulateLanding({
+    x:b.x,y:b.y,
+    vx:(b.x<NET_X?1:-1)*(Math.abs(xDir)+1)*10,
+    vy:Math.abs(b.vy)*yDir*2
+  });
+}
+
+/* 공 이동. 땅에 닿으면 true. 위치를 벽/네트에 붙이지 않는 것까지 원본 그대로예요.
+   오른쪽 벽은 중심 x=432, 왼쪽 벽은 x=20 기준이라 비대칭인 것도 원본 그대로입니다. */
+function stepBallWorld(){
+  var b=G.ball;
+  b.prevPrevX=b.prevX;b.prevPrevY=b.prevY;
+  b.prevX=b.x;b.prevY=b.y;
+  b.fineRot+=trunc(b.vx/2);
+  if(b.fineRot<0)b.fineRot+=50;
+  else if(b.fineRot>50)b.fineRot-=50;
+  b.rot=b.fineRot*7.2;
+  var futureX=b.x+b.vx;
+  if(futureX<BALL_R||futureX>W)b.vx=-b.vx;
+  if(b.y+b.vy<0)b.vy=1; /* 천장 */
+  if(Math.abs(b.x-NET_X)<NET_HALF&&b.y>NET_TOP){ /* 네트 기둥 */
+    if(b.y<=NET_BOT){
+      if(b.vy>0)b.vy=-b.vy;
+    }else{
+      b.vx=b.x<NET_X?-Math.abs(b.vx):Math.abs(b.vx);
+    }
+  }
+  var futureY=b.y+b.vy;
+  if(futureY>BALL_GROUND_Y){
+    b.vy=-b.vy;
+    b.y=BALL_GROUND_Y;
+    return true;
+  }
+  b.y=futureY;
+  b.x+=b.vx;
+  b.vy+=1;
+  return false;
+}
+
+function stepPlayer(pl,side,input){
+  pl.frame++;
   if(pl.state===4){ /* 다이빙 후 누워 있음 */
-    pl.frame++;
-    if(pl.frame>=13){pl.state=0;pl.frame=0}
+    pl.lying--;
+    if(pl.lying<-1)pl.state=0;
     return;
   }
-  if(pl.state===0){
-    pl.frame++;
-    if(canAct&&input.y===-1){
-      pl.state=1;pl.vy=-16;pl.frame=0;
-    }else if(canAct&&powerEdge&&input.x!==0){
-      pl.state=3;pl.vy=-5;pl.diveDir=input.x;pl.facing=input.x;pl.frame=0;sfx("dive");
-    }else{
-      pl.x+=input.x*6;
-      if(input.x!==0)pl.facing=input.x;
-      pl.x=clamp(pl.x,BOUNDS[side][0],BOUNDS[side][1]);
-      return;
+  var vx=0;
+  if(pl.state<3)vx=input.x*6;
+  else if(pl.state===3)vx=pl.diveDir*8;
+  pl.x=clamp(pl.x+vx,BOUNDS[side][0],BOUNDS[side][1]);
+  if(input.x!==0&&pl.state<3)pl.facing=input.x;
+  /* 점프 */
+  if(pl.state<3&&input.y===-1&&pl.y===GROUND_Y){
+    pl.vy=-16;pl.state=1;sfx("jump");
+  }
+  var futureY=pl.y+pl.vy;
+  pl.y=futureY;
+  if(futureY<GROUND_Y){
+    pl.vy+=1;
+  }else if(futureY>GROUND_Y){
+    pl.vy=0;pl.y=GROUND_Y;
+    if(pl.state===3){pl.state=4;pl.lying=3}
+    else pl.state=0;
+  }
+  /* 세게치기: 점프 직후 같은 틱에도 스윙이 시작돼요 (↑+세게치기 동시 입력) */
+  if(input.edge){
+    if(pl.state===1){
+      pl.delay=5;pl.state=2;sfx("swing");
+    }else if(pl.state===0&&input.x!==0){
+      pl.state=3;pl.diveDir=input.x;pl.facing=input.x;pl.vy=-5;sfx("dive");
     }
   }
-  /* 공중: 점프(1) / 파워히트(2) / 다이빙(3) */
-  if(pl.state===1&&canAct&&powerEdge){
-    pl.state=2;pl.frame=0;sfx("swing");
-  }else if(pl.state===2){
-    pl.frame++;
-    if(pl.frame>10){pl.state=1;pl.frame=0}
+  if(pl.state===2){
+    if(pl.delay<1)pl.state=1;
+    else pl.delay--;
   }
-  if(pl.state===3){
-    pl.x+=pl.diveDir*8;
-  }else{
-    pl.x+=input.x*6;
-    if(input.x!==0)pl.facing=input.x;
-  }
-  pl.x=clamp(pl.x,BOUNDS[side][0],BOUNDS[side][1]);
-  pl.y+=pl.vy;
-  pl.vy+=1;
-  if(pl.y>=GROUND_Y){
-    pl.y=GROUND_Y;pl.vy=0;
-    if(pl.state===3){pl.state=4;pl.frame=0}
-    else{pl.state=0;pl.frame=0}
+  if(pl.gameEnded&&pl.state===0){
+    pl.state=pl.isWinner?5:6;pl.frame=0;
   }
 }
 
-function spike(pl,side,input){
-  var b=G.ball;
-  var dir=side===0?1:-1;
-  if(side===0&&b.x===NET_X)dir=-1; /* 원본 1P 버그 재현 */
-  b.vx=dir*(input.x!==0?20:10);
-  b.vy=input.y*10;
-  b.power=true;
-  pl.state=1;pl.frame=0;pl.cool=8;
-  sfx("spike");
-}
-function normalHit(pl){
+function processBallPlayerCollision(pl,input){
   var b=G.ball,dx=b.x-pl.x;
-  b.vx=clamp(trunc(dx/3),-10,10);
-  b.vy=-16-trunc((32-Math.abs(dx))/8);
-  if(pl.state===3)b.vy-=1;
-  b.power=false;
-  pl.cool=7;
-  sfx("hit");
-}
-function collideBall(inputs){
-  var b=G.ball,i,pl,dx,dy;
-  /* 파워히트 우선 */
-  for(i=0;i<2;i++){
-    pl=G.players[i];
-    if(pl.state!==2)continue;
-    if(Math.abs(b.x-pl.x)<=32&&Math.abs(b.y-pl.y)<=32){spike(pl,i,inputs[i]);return}
+  if(dx<0)b.vx=-trunc(Math.abs(dx)/3);
+  else if(dx>0)b.vx=trunc(Math.abs(dx)/3);
+  if(b.vx===0)b.vx=Math.floor(Math.random()*3)-1;
+  var absVy=Math.abs(b.vy);
+  b.vy=absVy<15?-15:-absVy;
+  if(pl.state===2){ /* 파워히트: 방향은 공 위치 기준, 위/아래는 들어온 속도의 두 배 */
+    b.vx=(b.x<NET_X?1:-1)*(Math.abs(input.x)+1)*10;
+    b.vy=Math.abs(b.vy)*input.y*2;
+    b.power=true;
+    sfx("spike");
+  }else{
+    b.power=false;
+    sfx("hit");
   }
-  var best=-1,bestDx=999;
-  for(i=0;i<2;i++){
-    pl=G.players[i];
-    dx=b.x-pl.x;dy=b.y-pl.y;
-    if(pl.cool>0)continue;
-    if(Math.abs(dx)<=32&&Math.abs(dy)<=32&&b.vy>=pl.vy-2){
-      if(Math.abs(dx)<bestDx){bestDx=Math.abs(dx);best=i}
-    }
-  }
-  if(best>=0)normalHit(G.players[best]);
+  calculateExpectedLanding();
 }
 
-function moveBall(){
-  var b=G.ball,prevY=b.y,prevX=b.x;
-  b.x+=b.vx;b.y+=b.vy;b.vy+=1;
-  b.rot+=b.vx/2;
-  if(b.x<BALL_R){b.x=BALL_R;b.vx=-b.vx}
-  if(b.x>W-BALL_R){b.x=W-BALL_R;b.vx=-b.vx}
-  if(b.y<BALL_R){b.y=BALL_R;b.vy=1} /* 천장: 원본처럼 y속도 1로 */
-  /* 네트 */
-  if(Math.abs(b.x-NET_X)<=NET_HALF&&b.y>NET_TOP){
-    if(prevY<=NET_TOP&&b.vy>0){
-      b.y=NET_TOP;b.vy=-clamp(Math.abs(b.vy),8,18);b.power=false;sfx("net");
-    }else if(b.y>=NET_BOT||prevY>=NET_BOT){
-      if(prevX<NET_X){b.x=NET_X-NET_HALF;b.vx=-Math.abs(b.vx)}
-      else if(prevX>NET_X){b.x=NET_X+NET_HALF;b.vx=Math.abs(b.vx)}
-      else{b.vx=-b.vx}
-      b.power=false;sfx("net");
+/* 혼자하기 AI: 원본 컴퓨터의 판단 기준(대담함 0~4, 낙하지점 예측)을 그대로 써요. */
+function aiDecidePowerHit(side,input){
+  var ys=Math.random()<0.5?[-1,0,1]:[1,0,-1];
+  for(var xi=0;xi<2;xi++){
+    var xDir=xi===0?1:0;
+    for(var yi=0;yi<3;yi++){
+      var exp=expectedWhenPowerHit(xDir,ys[yi]);
+      if((exp<=side*NET_X||exp>=side*W+NET_X)&&
+         Math.abs(exp-G.players[1-side].x)>64){
+        input.x=xDir;input.y=ys[yi];
+        return true;
+      }
     }
   }
-  if(b.y>=BALL_GROUND_Y){
-    b.y=BALL_GROUND_Y;
-    scorePoint(b.x<NET_X?1:0);
-  }
+  return false;
 }
-function scorePoint(side){
+function aiDecide(side){
+  calculateExpectedLanding();
+  var pl=G.players[side],other=G.players[1-side],b=G.ball;
+  var input={x:0,y:0,p:false,edge:false};
+  var leftB=side*NET_X,rightB=(side+1)*NET_X;
+  var virtual=b.expectedX;
+  if(Math.abs(b.x-pl.x)>100&&Math.abs(b.vx)<pl.boldness+5){
+    if((b.expectedX<=leftB||b.expectedX>=side*W+NET_X)&&pl.standBy===0){
+      virtual=leftB+108;
+    }
+  }
+  if(Math.abs(virtual-pl.x)>pl.boldness+8){
+    input.x=pl.x<virtual?1:-1;
+  }else if(Math.floor(Math.random()*20)===0){
+    pl.standBy=Math.floor(Math.random()*2);
+  }
+  if(pl.state===0){
+    if(Math.abs(b.vx)<pl.boldness+3&&Math.abs(b.x-pl.x)<32&&
+       b.y>-36&&b.y<10*pl.boldness+84&&b.vy>0){
+      input.y=-1;
+    }
+    if(b.expectedX>leftB&&b.expectedX<rightB&&
+       Math.abs(b.x-pl.x)>pl.boldness*5+64&&
+       b.x>leftB&&b.x<rightB&&b.y>174){
+      input.edge=true;input.p=true;
+      input.x=pl.x<b.x?1:-1;
+    }
+  }else if(pl.state===1||pl.state===2){
+    if(Math.abs(b.x-pl.x)>8)input.x=pl.x<b.x?1:-1;
+    if(Math.abs(b.x-pl.x)<48&&Math.abs(b.y-pl.y)<48){
+      if(aiDecidePowerHit(side,input)){
+        input.edge=true;input.p=true;
+        if(Math.abs(other.x-pl.x)<80&&input.y!==-1)input.y=-1;
+      }
+    }
+  }
+  return input;
+}
+
+var ZERO_INPUT={x:0,y:0,p:false,edge:false};
+function physicsStep(inputs,useAI){
+  var ground=stepBallWorld();
+  var used=[inputs[0],inputs[1]];
+  for(var i=0;i<2;i++){
+    if(useAI&&i===1)used[i]=aiDecide(1);
+    stepPlayer(G.players[i],i,used[i]);
+  }
+  for(var j=0;j<2;j++){
+    var pl=G.players[j];
+    if(Math.abs(G.ball.x-pl.x)<=32&&Math.abs(G.ball.y-pl.y)<=32){
+      if(!pl.collided){
+        processBallPlayerCollision(pl,used[j]);
+        pl.collided=true;
+      }
+    }else{
+      pl.collided=false;
+    }
+  }
+  return ground;
+}
+function scorePoint(){
+  var side=G.ball.x<NET_X?1:0;
   G.scores[side]++;
   G.server=side;
-  G.ball.power=false;
-  G.ball.vy=-Math.abs(G.ball.vy)/2;
-  G.ball.vx=trunc(G.ball.vx/2);
   sfx("point");
   if(G.scores[side]>=G.target){
     G.phase="end";G.winner=side;G.timer=0;
-    G.players[side].state=5;G.players[side].frame=0;
-    G.players[1-side].state=6;G.players[1-side].frame=0;
+    G.players[side].gameEnded=true;G.players[side].isWinner=true;
+    G.players[1-side].gameEnded=true;G.players[1-side].isWinner=false;
     sfx("win");
   }else{
-    G.phase="point";G.timer=34;
+    G.phase="point";G.timer=0;
   }
   updateScoreboard();
 }
-
 function tick(inputs){
-  var i;
   if(G.phase==="waiting"){
-    movePlayer(G.players[0],0,inputs[0],true);
-    movePlayer(G.players[1],1,{x:0,y:0,p:false},false);
+    stepPlayer(G.players[0],0,inputs[0]);
+    stepPlayer(G.players[1],1,ZERO_INPUT);
     return;
   }
   if(G.phase==="ready"){
-    for(i=0;i<2;i++)movePlayer(G.players[i],i,inputs[i],true);
-    G.ball.x=G.server?324:108;G.ball.y=36;
+    clearEdgeLatches();
     G.timer--;
-    if(G.timer<=0){G.phase="play";G.ball.vy=1}
+    if(G.timer<=0)G.phase="play";
     return;
   }
   if(G.phase==="play"){
-    moveBall();
-    if(G.phase==="play"){
-      for(i=0;i<2;i++)movePlayer(G.players[i],i,inputs[i],true);
-      collideBall(inputs);
-    }
+    if(physicsStep(inputs,mode==="solo"))scorePoint();
     return;
   }
   if(G.phase==="point"){
-    var b=G.ball;
-    b.x+=b.vx;b.y+=b.vy;b.vy+=1;
-    if(b.y>=BALL_GROUND_Y){b.y=BALL_GROUND_Y;b.vy=Math.abs(b.vy)>3?-Math.abs(b.vy)/2:0;b.vx=trunc(b.vx/2)}
-    if(b.x<BALL_R){b.x=BALL_R;b.vx=-b.vx}
-    if(b.x>W-BALL_R){b.x=W-BALL_R;b.vx=-b.vx}
-    for(i=0;i<2;i++)movePlayer(G.players[i],i,inputs[i],true);
-    G.timer--;
-    if(G.timer<=0)resetRally(38);
+    /* 원본처럼 득점 직후 슬로모션으로 공이 튀는 걸 보여준 뒤 다음 서브로 넘어가요 */
+    G.timer++;
+    if(G.timer%5===0&&G.timer<=30)physicsStep(inputs,mode==="solo");
+    if(G.timer>=35)resetRally();
     return;
   }
   if(G.phase==="end"){
     G.timer++;
-    for(i=0;i<2;i++)movePlayer(G.players[i],i,{x:0,y:0,p:false},false);
+    physicsStep([ZERO_INPUT,ZERO_INPUT],false);
   }
 }
 
@@ -798,11 +957,11 @@ function drawBall(b,t){
   var hgt=clamp((BALL_GROUND_Y-b.y)/240,0,1);
   ctx.fillStyle="rgba(120,80,10,"+(0.3-hgt*0.18)+")";
   ctx.beginPath();ctx.ellipse(b.x,274,17-hgt*8,4.5-hgt*2,0,0,7);ctx.fill();
-  /* 파워히트 잔상 */
-  if(b.power){
-    trail.forEach(function(p,i){
-      ctx.fillStyle="rgba(70,170,255,"+(0.1+i*0.09)+")";
-      ctx.beginPath();ctx.arc(p.x,p.y,BALL_R-3-i*2,0,7);ctx.fill();
+  /* 파워히트 잔상: 직전 두 프레임 위치 */
+  if(b.power&&b.trail){
+    b.trail.forEach(function(p,i){
+      ctx.fillStyle="rgba(70,170,255,"+(0.12+i*0.12)+")";
+      ctx.beginPath();ctx.arc(p[0],p[1],BALL_R-4+i*2,0,7);ctx.fill();
     });
   }
   ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot*Math.PI/180);
@@ -832,8 +991,9 @@ function render(t){
   var view=viewState();
   drawPlayer(view.players[0],0,t);
   drawPlayer(view.players[1],1,t);
-  var b={x:view.ball.x,y:view.ball.y,rot:view.ball.rot||0,power:view.ball.power};
-  if(view.phase==="waiting")b.y=64+Math.sin(t*.004)*7;
+  var b={x:view.ball.x,y:view.ball.y,rot:view.ball.rot||0,power:view.ball.power,
+    trail:view.ball.trail||[[view.ball.prevPrevX,view.ball.prevPrevY],[view.ball.prevX,view.ball.prevY]]};
+  if(view.phase==="waiting")b.y=27+Math.sin(t*.004)*3;
   drawBall(b,t);
   requestAnimationFrame(render);
 }
@@ -853,7 +1013,8 @@ function viewState(){
       return{x:lerp(q.x,p.x),y:lerp(q.y,p.y),vy:p.vy,state:p.state,frame:p.frame,facing:p.facing,diveDir:p.diveDir};
     }),
     ball:{x:lerp(netPrev.ball.x,netCur.ball.x),y:lerp(netPrev.ball.y,netCur.ball.y),
-          vx:netCur.ball.vx,vy:netCur.ball.vy,power:netCur.ball.power,rot:netCur.ball.rot}
+          vx:netCur.ball.vx,vy:netCur.ball.vy,power:netCur.ball.power,rot:netCur.ball.rot,
+          trail:netCur.ball.trail}
   };
 }
 
@@ -878,7 +1039,8 @@ function tone(freq,dur,type,vol,slideTo){
 }
 function sfx(name){
   if(!soundOn)return;
-  if(name==="hit")tone(520,.09,"sine",.1,760);
+  if(name==="jump")tone(300,.1,"sine",.07,520);
+  else if(name==="hit")tone(520,.09,"sine",.1,760);
   else if(name==="spike"){tone(220,.16,"sawtooth",.09,880);tone(1100,.1,"square",.05,1600)}
   else if(name==="swing")tone(320,.13,"sawtooth",.055,90);
   else if(name==="dive")tone(150,.13,"triangle",.13,80);
@@ -893,7 +1055,7 @@ $("soundBtn").addEventListener("click",function(){
 });
 
 /* ================= UI 상태 ================= */
-var mode="idle"; /* idle|host|guest|local */
+var mode="idle"; /* idle|host|guest|local|solo */
 var mySide=-1;
 var toastTimer=null;
 function toast(msg){
@@ -917,17 +1079,17 @@ function updateScoreboard(){
   var banner="";
   if(s.phase==="waiting"){
     banner=mode==="host"?"친구가 로비에서 입장하기를 기다리는 중…":
-           mode==="local"?"준비하세요":
-           "로비에서 방을 선택하세요";
+           (mode==="local"||mode==="solo")?"준비하세요":
+           "혼자 하기를 누르거나 로비에서 방을 선택하세요";
   }else if(s.phase==="ready"){
-    banner="Ready? "+(s.server===0?s.names[0]:s.names[1])+" 서브";
+    banner=(Math.floor(s.timer/5)%2===0)?"Ready? "+(s.server===0?s.names[0]:s.names[1])+" 서브":"";
   }else if(s.phase==="point"){
     banner="포인트!";
   }else if(s.phase==="end"){
     banner=(s.winner>=0?s.names[s.winner]:"")+" 승리!";
   }
   $("banner").textContent=banner;
-  $("rematchBtn").classList.toggle("hidden",!(s.phase==="end"&&(mode==="host"||mode==="guest"||mode==="local")));
+  $("rematchBtn").classList.toggle("hidden",!(s.phase==="end"&&mode!=="idle"));
   $("leaveBtn").classList.toggle("hidden",mode==="idle");
 }
 function scrollToCourt(){
@@ -944,7 +1106,7 @@ function roomTitleVal(){
 
 /* ================= 네트워크 (PeerJS P2P + 로비 슬롯) ================= */
 var peer=null,peerOpen=false,mySlot=-1;
-var guestConn=null,guestInput={x:0,y:0,p:false},guestNick="",guestPowerEdge=false;
+var guestConn=null,guestInput={x:0,y:0,p:false},guestNick="",guestEdgePending=false;
 var hostConn=null,lastSentInput="";
 var scanning=false,scanGen=0,roomsFound=[],pendingProbes={};
 var hostInfo=null,createdAt=0;
@@ -1051,7 +1213,7 @@ function loadPeerFallback(cb){
   })();
 }
 function scanLobby(manual){
-  if(scanning||mode==="host"||mode==="guest"||mode==="local")return;
+  if(scanning||mode!=="idle")return;
   if(!peerAvailable()){
     renderRooms(null,"온라인 연결 모듈을 불러오는 중이에요…");
     loadPeerFallback(function(ok){
@@ -1113,7 +1275,7 @@ function renderRooms(list,msg){
   }
   if(!list||list.length===0){
     var e2=document.createElement("div");e2.className="empty";
-    e2.innerHTML="아직 열린 방이 없어요.<br>먼저 <b>방 만들고 로비에 열기</b>를 눌러 방을 열고, 이 페이지 링크를 친구에게 보내세요.";
+    e2.innerHTML="아직 열린 방이 없어요.<br>먼저 <b>방 만들고 로비에 열기</b>를 눌러 방을 열고, 게임초대 링크를 복사해 친구에게 보내세요.";
     box.appendChild(e2);
     return;
   }
@@ -1197,7 +1359,7 @@ function tryClaimSlot(order,pos,deadline,lastErr){
 }
 $("hostBtn").addEventListener("click",function(){
   ensureAudio();
-  if(mode==="host"||mode==="guest"||mode==="local")return;
+  if(mode!=="idle"){toast("지금 경기/방에서 먼저 나가 주세요");return}
   var btn=this;
   if(!peerAvailable()){
     btn.disabled=true;btn.textContent="연결 모듈 불러오는 중…";
@@ -1218,18 +1380,16 @@ $("hostBtn").addEventListener("click",function(){
   tryClaimSlot(order.concat(order),0,Date.now()+25000,null).then(function(){
     mode="host";mySide=0;createdAt=Date.now();
     hostInfo=currentRoomInfo();
+    resetWaiting();
     G.names=[myNick(),"상대 고릴라"];
-    G.phase="waiting";G.scores=[0,0];
     G.target=hostInfo.target;
-    G.players=[newPlayer(0),newPlayer(1)];
-    G.ball={x:216,y:64,vx:0,vy:0,power:false,rot:0};
     $("inviteTitle").textContent=hostInfo.title;
     $("inviteBox").classList.remove("hidden");
     $("nick").disabled=true;$("roomTitle").disabled=true;$("targetSel").disabled=true;
     btn.textContent="로비에 방이 열려 있어요";
     setStatus("방 열림 · 친구 입장 대기 중","wait");
     renderRooms(null);updateScoreboard();
-    toast("방이 로비에 열렸어요. 페이지 링크를 친구에게 보내세요");
+    toast("방이 로비에 열렸어요. 게임초대 링크를 복사해 친구에게 보내세요");
   }).catch(function(err){
     btn.disabled=false;btn.textContent="방 만들고 로비에 열기";
     if(err&&err.message==="full")toast("지금 로비가 가득 찼어요. 잠시 뒤 다시 시도해 주세요");
@@ -1255,7 +1415,7 @@ function onHostConnection(conn){
       guestNick=String(data.nick||"친구").slice(0,12);
       guestInput={x:0,y:0,p:false};
       G.names=[myNick(),guestNick];
-      resetMatch(currentRoomInfo().target,75);
+      resetMatch(currentRoomInfo().target);
       hostInfo=currentRoomInfo();
       try{conn.send({t:"welcome",target:G.target,names:G.names})}catch(e){}
       setStatus(guestNick+" 님이 입장했어요 · 경기 시작!","on");
@@ -1266,9 +1426,9 @@ function onHostConnection(conn){
       conn.on("error",onGuestLeave);
     }else if(data.t==="input"&&conn===guestConn){
       guestInput={x:clamp(data.x|0,-1,1),y:clamp(data.y|0,-1,1),p:!!data.p};
-      if(data.edge)guestPowerEdge=true;
+      if(data.edge)guestEdgePending=true;
     }else if(data.t==="rematch"&&conn===guestConn){
-      if(G.phase==="end"){resetMatch(G.target,60);updateScoreboard()}
+      if(G.phase==="end"){resetMatch(G.target);updateScoreboard()}
     }
   });
 }
@@ -1276,10 +1436,8 @@ function onGuestLeave(){
   if(!guestConn)return;
   guestConn=null;guestInput={x:0,y:0,p:false};
   if(mode!=="host")return;
-  G.phase="waiting";G.scores=[0,0];G.winner=-1;
+  resetWaiting();
   G.names=[myNick(),"상대 고릴라"];
-  G.players=[newPlayer(0),newPlayer(1)];
-  G.ball={x:216,y:64,vx:0,vy:0,power:false,rot:0};
   hostInfo=currentRoomInfo();
   setStatus("상대가 나갔어요 · 방은 다시 열려 있어요","wait");
   toast("상대가 나갔어요. 방은 로비에 다시 열려 있어요");
@@ -1288,9 +1446,8 @@ function onGuestLeave(){
 function closeRoom(){
   destroyPeer();
   mode="idle";mySide=-1;hostInfo=null;
-  G.phase="waiting";G.scores=[0,0];G.names=["왼쪽 고릴라","오른쪽 고릴라"];
-  G.players=[newPlayer(0),newPlayer(1)];
-  G.ball={x:216,y:64,vx:0,vy:0,power:false,rot:0};
+  resetWaiting();
+  G.names=["왼쪽 고릴라","오른쪽 고릴라"];
   $("inviteBox").classList.add("hidden");
   $("nick").disabled=false;$("roomTitle").disabled=false;$("targetSel").disabled=false;
   var btn=$("hostBtn");btn.disabled=false;btn.textContent="방 만들고 로비에 열기";
@@ -1298,20 +1455,34 @@ function closeRoom(){
   scanLobby(true);
 }
 $("closeRoomBtn").addEventListener("click",function(){closeRoom();toast("방을 닫았어요")});
-$("copyInviteBtn").addEventListener("click",function(){
-  var text="밤티고릴라배구 하자! 내가 로비에 방을 열어놨어. 내가 보낸 게임 페이지 링크로 들어와서 로비 목록에서 \""+roomTitleVal()+"\" 방을 선택해 입장해줘.";
-  function done(){toast("초대 문구를 복사했어요. 페이지 링크와 함께 보내세요")}
+var INVITE_URL="https://bjbj9857-sys.github.io/lightning-volleyball-online/";
+function copyText(text,okMsg){
+  function done(){toast(okMsg)}
+  function fail(){toast("복사가 막혔어요. 링크를 길게 눌러 복사해 주세요")}
   if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(done).catch(function(){fallbackCopy(text);done()});
-  }else{fallbackCopy(text);done()}
-});
+    navigator.clipboard.writeText(text).then(done).catch(function(){
+      if(fallbackCopy(text))done();else fail();
+    });
+  }else if(fallbackCopy(text)){done()}else{fail()}
+}
 function fallbackCopy(text){
   var ta=document.createElement("textarea");
   ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
-  document.body.appendChild(ta);ta.select();
-  try{document.execCommand("copy")}catch(e){}
+  document.body.appendChild(ta);ta.focus();ta.select();
+  var ok=false;
+  try{ok=document.execCommand("copy")}catch(e){}
   document.body.removeChild(ta);
+  return ok;
 }
+function copyInviteLink(){
+  copyText(INVITE_URL,"게임초대 링크를 복사했어요. 친구에게 보내세요");
+}
+$("copyLinkBtn").addEventListener("click",copyInviteLink);
+$("copyLinkBtnLobby").addEventListener("click",copyInviteLink);
+$("copyInviteBtn").addEventListener("click",function(){
+  var text="밤티고릴라배구 하자! 내가 로비에 \""+roomTitleVal()+"\" 방을 열어놨어. 이 링크로 들어와서 로비 목록에서 방을 선택해 입장해줘.\n"+INVITE_URL;
+  copyText(text,"초대 문구와 링크를 복사했어요");
+});
 
 /* ---- 방 입장 (게스트) ---- */
 function joinRoom(room){
@@ -1345,14 +1516,14 @@ function joinRoom(room){
         scanLobby(true);
       }else if(data.t==="state"&&mode==="guest"){
         netPrev=netCur;netCur=data.state;netCurAt=performance.now();
-        if(netCur.ball.power)pushTrail(netCur.ball);
         updateScoreboard();
       }
     });
     conn.on("close",function(){
       if(mode==="guest"&&hostConn===conn){
         mode="idle";mySide=-1;hostConn=null;netCur=null;netPrev=null;
-        G.phase="waiting";G.scores=[0,0];G.names=["왼쪽 고릴라","오른쪽 고릴라"];
+        resetWaiting();
+        G.names=["왼쪽 고릴라","오른쪽 고릴라"];
         setStatus("방장이 나가서 방이 닫혔어요","");
         toast("방장이 나가서 방이 닫혔어요");
         updateScoreboard();scanLobby(true);
@@ -1366,10 +1537,6 @@ function joinRoom(room){
     scanLobby(true);
   });
 }
-function pushTrail(b){
-  trail.push({x:b.x,y:b.y});
-  if(trail.length>4)trail.shift();
-}
 function serializeState(){
   return{
     phase:G.phase,scores:G.scores,target:G.target,server:G.server,
@@ -1377,35 +1544,57 @@ function serializeState(){
     players:G.players.map(function(p){
       return{x:p.x,y:p.y,vy:p.vy,state:p.state,frame:p.frame,facing:p.facing,diveDir:p.diveDir};
     }),
-    ball:{x:G.ball.x,y:G.ball.y,vx:G.ball.vx,vy:G.ball.vy,power:G.ball.power,rot:G.ball.rot}
+    ball:{x:G.ball.x,y:G.ball.y,vx:G.ball.vx,vy:G.ball.vy,power:G.ball.power,rot:G.ball.rot,
+      trail:[[G.ball.prevPrevX,G.ball.prevPrevY],[G.ball.prevX,G.ball.prevY]]}
   };
 }
-var lastSentPower=false;
 function inputChanged(){
   if(mode!=="guest"||!hostConn)return;
   var inp=myInput(),key=inp.x+","+inp.y+","+(inp.p?1:0);
-  if(key===lastSentInput)return;
-  var edge=inp.p&&!lastSentPower;
-  lastSentInput=key;lastSentPower=inp.p;
-  try{hostConn.send({t:"input",x:inp.x,y:inp.y,p:inp.p,edge:edge})}catch(e){}
+  var e=consumeEdges();
+  var edge=e.left||e.arrow||e.touch;
+  if(key===lastSentInput&&!edge)return;
+  lastSentInput=key;
+  try{hostConn.send({t:"input",x:inp.x,y:inp.y,p:inp.p,edge:edge})}catch(err){}
 }
+
+/* ---- 혼자 하기 (AI 대전) ---- */
+function stopSolo(){
+  mode="idle";mySide=-1;
+  resetWaiting();
+  G.names=["왼쪽 고릴라","오른쪽 고릴라"];
+  $("soloBtn").textContent="혼자 하기 · AI와 대전";
+  updateScoreboard();scanLobby(true);
+}
+$("soloBtn").addEventListener("click",function(){
+  ensureAudio();
+  if(mode==="solo"){stopSolo();return}
+  if(mode!=="idle"){toast("지금 경기/방에서 먼저 나가 주세요");return}
+  mode="solo";mySide=0;
+  G.names=[myNick(),"AI 고릴라"];
+  resetMatch(parseInt($("targetSel").value,10)||15);
+  this.textContent="혼자 하기 종료";
+  setStatus("AI와 대전 중 · 왼쪽 고릴라가 당신이에요","on");
+  scrollToCourt();
+  renderRooms(null,"혼자 하기 중에는 로비를 볼 수 없어요.");
+  updateScoreboard();
+});
 
 /* ---- 로컬 2인 ---- */
 $("localBtn").addEventListener("click",function(){
   ensureAudio();
   if(mode==="local"){
     mode="idle";mySide=-1;
-    G.phase="waiting";G.scores=[0,0];G.names=["왼쪽 고릴라","오른쪽 고릴라"];
-    G.players=[newPlayer(0),newPlayer(1)];
-    G.ball={x:216,y:64,vx:0,vy:0,power:false,rot:0};
+    resetWaiting();
+    G.names=["왼쪽 고릴라","오른쪽 고릴라"];
     this.textContent="같은 키보드로 2인 플레이";
     updateScoreboard();scanLobby(true);
     return;
   }
-  if(mode!=="idle"){toast("온라인 방에서 먼저 나가 주세요");return}
+  if(mode!=="idle"){toast("지금 경기/방에서 먼저 나가 주세요");return}
   mode="local";mySide=0;
   G.names=["왼쪽 고릴라","오른쪽 고릴라"];
-  resetMatch(parseInt($("targetSel").value,10)||15,60);
+  resetMatch(parseInt($("targetSel").value,10)||15);
   this.textContent="로컬 2인 종료";
   setStatus("같은 키보드 2인 플레이 중","on");
   scrollToCourt();
@@ -1424,17 +1613,19 @@ $("leaveBtn").addEventListener("click",function(){
   else if(mode==="guest"){
     if(hostConn){try{hostConn.close()}catch(e){}}
     mode="idle";mySide=-1;hostConn=null;netCur=null;netPrev=null;
-    G.phase="waiting";G.scores=[0,0];G.names=["왼쪽 고릴라","오른쪽 고릴라"];
-    G.players=[newPlayer(0),newPlayer(1)];
-    G.ball={x:216,y:64,vx:0,vy:0,power:false,rot:0};
+    resetWaiting();
+    G.names=["왼쪽 고릴라","오른쪽 고릴라"];
     updateScoreboard();scanLobby(true);
   }else if(mode==="local"){
     $("localBtn").click();
+  }else if(mode==="solo"){
+    stopSolo();
   }
 });
 $("rematchBtn").addEventListener("click",function(){
-  if(mode==="host"||mode==="local"){
-    resetMatch(G.target,60);updateScoreboard();
+  if(mode==="host"||mode==="local"||mode==="solo"){
+    if(mode==="solo")G.names=[myNick(),"AI 고릴라"];
+    resetMatch(G.target);updateScoreboard();
   }else if(mode==="guest"&&hostConn){
     try{hostConn.send({t:"rematch"})}catch(e){}
     toast("방장에게 다시 하기를 요청했어요");
@@ -1445,21 +1636,24 @@ $("rematchBtn").addEventListener("click",function(){
 var heartbeat=0;
 setInterval(function(){
   if(mode==="host"){
-    var gIn=guestConn?{x:guestInput.x,y:guestInput.y,p:guestInput.p||guestPowerEdge}:{x:0,y:0,p:false};
-    guestPowerEdge=false;
-    tick([myInput(),gIn]);
-    if(G.ball.power)pushTrail(G.ball);else if(trail.length)trail.shift();
+    var gIn=guestConn?{x:guestInput.x,y:guestInput.y,p:guestInput.p,edge:guestEdgePending}:ZERO_INPUT;
+    guestEdgePending=false;
+    tick([myTickInput(),gIn]);
     if(guestConn){
       try{guestConn.send({t:"state",state:serializeState()})}catch(e){}
     }
     updateScoreboard();
   }else if(mode==="local"){
-    tick([mergeInput(inputLeftSet(),inputTouch()),inputArrowSet()]);
-    if(G.ball.power)pushTrail(G.ball);else if(trail.length)trail.shift();
+    tick(localTickInputs());
+    updateScoreboard();
+  }else if(mode==="solo"){
+    tick([myTickInput(),ZERO_INPUT]);
     updateScoreboard();
   }else if(mode==="guest"){
     heartbeat++;
     if(heartbeat%6===0){lastSentInput="";inputChanged()} /* 입력 heartbeat */
+  }else{ /* idle: 왼쪽 고릴라만 움직여 보며 조작을 익힐 수 있어요 */
+    if(G.phase==="waiting")tick([myTickInput(),ZERO_INPUT]);
   }
 },TICK_MS);
 
