@@ -1620,8 +1620,12 @@ function destroySlotPeer(){
 }
 function destroyPeer(){
   destroySlotPeer();
-  if(peer){try{peer.destroy()}catch(e){}}
-  peer=null;peerOpen=false;guestConn=null;hostConn=null;guestAcked=false;
+  if(lobbyTimer){clearInterval(lobbyTimer);lobbyTimer=null}
+  if(peer){
+    if(peer._failAttempt)peer._failAttempt();
+    try{peer.destroy()}catch(e){}
+  }
+  peer=null;peerOpen=false;peerTransport=null;guestConn=null;hostConn=null;guestAcked=false;
 }
 function handlePeerError(err){
   if(err&&err.type==="peer-unavailable"){
@@ -1639,37 +1643,383 @@ function handlePeerError(err){
   }
 }
 
-/* ---- 게스트: 로비 스캔 ---- */
-function ensureGuestPeer(){
-  return new Promise(function(resolve,reject){
-    if(!peerAvailable()){reject(new Error("no-peerjs"));return}
-    if(peer&&peer.destroyed){peer=null;peerOpen=false}
-    if(peer&&peerOpen&&mode!=="host"){resolve(peer);return}
-    if(peer&&mode!=="host"){
-      /* 끊겼다가 다시 붙는 중이면 재연결을 걸어 두고 열릴 때까지 기다려요.
-         끝내 안 열리면 죽은 피어를 버려서 다음 시도에서 새로 만들게 해요.
-         (예전에는 한 번 끊기면 새로고침 전까지 로비가 영원히 실패했어요) */
-      if(peer.disconnected){try{peer.reconnect()}catch(e){}}
-      var waitingPeer=peer;
-      var iv=setInterval(function(){
-        if(peerOpen){clearInterval(iv);clearTimeout(to);resolve(peer)}
-      },120);
-      var to=setTimeout(function(){
-        clearInterval(iv);
-        if(!peerOpen&&peer===waitingPeer&&mode!=="host")destroyPeer();
-        reject(new Error("timeout"));
-      },6000);
+/* ---- 우회 연결 (공개 MQTT 중계) ----
+   PeerJS 연결 서버(0.peerjs.com)가 광고 차단·VPN·회사망 등에 막히면
+   방 만들기가 "연결 서버에 닿지 못해" 실패했어요. 그래서 그 서버에
+   닿지 못하면 공개 MQTT 중계 서버를 거쳐 방을 여는 우회 경로를 둬요.
+   방 주소가 mq<중계번호>-… 로 시작하면 우회 연결 방이고, 초대 링크를
+   여는 친구도 같은 중계 서버로 자동 접속해요. 게임 메시지(입력·상태)는
+   그대로 중계를 거치므로 방 만들기·입장·게임시작 흐름은 똑같아요. */
+var RELAY_BROKERS=[
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://broker-cn.emqx.io:8084/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://test.mosquitto.org:8081/mqtt"
+];
+var peerTransport=null,lobbyTimer=null,ensureInFlight=null;
+function relayBrokerOf(id){
+  var m=/^mq(\d)-/.exec(id||"");
+  return m?parseInt(m[1],10):null;
+}
+function mqttStrBytes(s){
+  var b=new TextEncoder().encode(s);
+  var out=new Uint8Array(b.length+2);
+  out[0]=b.length>>8;out[1]=b.length&255;out.set(b,2);
+  return out;
+}
+function mqttPacketBytes(type,body){
+  var rl=[],len=body.length;
+  do{var d=len%128;len>>=7;if(len>0)d|=128;rl.push(d)}while(len>0);
+  var out=new Uint8Array(1+rl.length+body.length);
+  out[0]=type;out.set(rl,1);out.set(body,1+rl.length);
+  return out;
+}
+function mqttJoinBytes(parts){
+  var total=0,i;
+  for(i=0;i<parts.length;i++)total+=parts[i].length;
+  var out=new Uint8Array(total),off=0;
+  for(i=0;i<parts.length;i++){out.set(parts[i],off);off+=parts[i].length}
+  return out;
+}
+function RelayPeer(wantBroker){
+  var self=this;
+  this.id=null;this.destroyed=false;this.disconnected=false;this.brokerIdx=null;
+  this._handlers={};this._conns={};this._subs=[];
+  this._ws=null;this._buf=new Uint8Array(0);this._pktId=1;
+  this._suffix=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
+  this._wantBroker=(typeof wantBroker==="number")?wantBroker:null;
+  this._tryIdx=this._wantBroker!==null?this._wantBroker:0;
+  this._tries=0;this._openedOnce=false;this._lobby=false;
+  this._pingTimer=null;this._reconnectTimer=null;
+  setTimeout(function(){self._connect()},0);
+}
+RelayPeer.prototype.on=function(ev,fn){
+  (this._handlers[ev]=this._handlers[ev]||[]).push(fn);
+};
+RelayPeer.prototype._emit=function(ev,arg){
+  var list=this._handlers[ev]||[];
+  for(var i=0;i<list.length;i++){try{list[i](arg)}catch(e){}}
+};
+RelayPeer.prototype._inbox=function(id){return "bbv1/p/"+id};
+RelayPeer.prototype._connect=function(){
+  var self=this;
+  if(this.destroyed)return;
+  if(this._tryIdx>=RELAY_BROKERS.length){
+    this._emit("error",{type:"network",message:"relay-unavailable"});
+    return;
+  }
+  this.id="mq"+this._tryIdx+"-"+this._suffix;
+  var ws;
+  try{ws=new WebSocket(RELAY_BROKERS[this._tryIdx],"mqtt")}
+  catch(e){this._failover();return}
+  this._ws=ws;this._buf=new Uint8Array(0);
+  ws.binaryType="arraybuffer";
+  var connacked=false;
+  var timer=setTimeout(function(){
+    if(!connacked){try{ws.close()}catch(e){}}
+  },4500);
+  ws.onopen=function(){
+    /* 접속이 끊기면 로비에 올린 내 방이 자동으로 지워지게 유언(will)을 걸어요 */
+    var body=mqttJoinBytes([
+      mqttStrBytes("MQTT"),
+      new Uint8Array([4,0x26,0,30]),
+      mqttStrBytes("bbv-"+self._suffix),
+      mqttStrBytes("bbv1/lobby/"+self.id),
+      mqttStrBytes("")
+    ]);
+    try{ws.send(mqttPacketBytes(0x10,body))}catch(e){}
+  };
+  ws.onmessage=function(ev){
+    var chunk=new Uint8Array(ev.data);
+    var buf=new Uint8Array(self._buf.length+chunk.length);
+    buf.set(self._buf,0);buf.set(chunk,self._buf.length);
+    self._buf=buf;
+    while(self._buf.length>=2){
+      var b=self._buf,mult=1,rl=0,pos=1,digit;
+      do{
+        if(pos>=b.length)return;
+        digit=b[pos++];rl+=(digit&127)*mult;mult*=128;
+      }while(digit&128);
+      if(b.length<pos+rl)return; /* 아직 덜 도착한 패킷 */
+      var type=b[0]&0xf0,payload=b.slice(pos,pos+rl);
+      self._buf=b.slice(pos+rl);
+      if(type===0x20){ /* CONNACK */
+        if(payload.length>=2&&payload[1]!==0){try{ws.close()}catch(e){}continue}
+        connacked=true;clearTimeout(timer);
+        self.disconnected=false;self._openedOnce=true;
+        self.brokerIdx=self._tryIdx;self._tries=0;
+        self._sendSubscribe(self._inbox(self.id));
+        for(var i=0;i<self._subs.length;i++)self._sendSubscribe(self._subs[i].topic);
+        if(self._lobby&&typeof mode!=="undefined"&&mode==="host"){
+          try{self.publishLobby(currentRoomInfo())}catch(e){}
+        }
+        self._startPing();
+        self._emit("open",self.id);
+      }else if(type===0x30){ /* PUBLISH */
+        if(payload.length<2)continue;
+        var tlen=(payload[0]<<8)|payload[1];
+        var topic=new TextDecoder().decode(payload.slice(2,2+tlen));
+        var text=new TextDecoder().decode(payload.slice(2+tlen));
+        self._onPublish(topic,text);
+      }
+    }
+  };
+  ws.onerror=function(){try{ws.close()}catch(e){}};
+  ws.onclose=function(){
+    clearTimeout(timer);
+    if(self._ws===ws)self._ws=null;
+    if(self.destroyed)return;
+    if(connacked||self._openedOnce){
+      /* 열려 있다가 끊김: 같은 중계 서버로 다시 붙어요(방 주소 유지) */
+      self.disconnected=true;
+      self._emit("disconnected");
+      self._scheduleReconnect();
+    }else{
+      self._failover();
+    }
+  };
+};
+RelayPeer.prototype._failover=function(){
+  if(this.destroyed)return;
+  this._tries++;
+  if(this._wantBroker!==null){
+    if(this._tries>=2){this._emit("error",{type:"network",message:"relay-unavailable"});return}
+  }else{
+    this._tryIdx++;
+    if(this._tryIdx>=RELAY_BROKERS.length){
+      this._emit("error",{type:"network",message:"relay-unavailable"});
       return;
     }
+  }
+  var self=this;
+  setTimeout(function(){self._connect()},250);
+};
+RelayPeer.prototype._scheduleReconnect=function(){
+  if(this.destroyed||this._reconnectTimer)return;
+  var self=this;
+  this._reconnectTimer=setTimeout(function(){
+    self._reconnectTimer=null;
+    if(self.destroyed||self._ws)return;
+    self._tryIdx=self.brokerIdx!==null?self.brokerIdx:self._tryIdx;
+    self._wantBroker=self._tryIdx;
+    self._connect();
+  },1800);
+};
+RelayPeer.prototype.reconnect=function(){
+  if(this.destroyed||this._ws)return;
+  if(this._reconnectTimer){clearTimeout(this._reconnectTimer);this._reconnectTimer=null}
+  this._tryIdx=this.brokerIdx!==null?this.brokerIdx:this._tryIdx;
+  this._wantBroker=this._tryIdx;
+  this._connect();
+};
+RelayPeer.prototype._sendSubscribe=function(topic){
+  if(!this._ws||this._ws.readyState!==1)return;
+  var id=this._pktId=(this._pktId+1)%65535||1;
+  var body=mqttJoinBytes([
+    new Uint8Array([id>>8,id&255]),mqttStrBytes(topic),new Uint8Array([0])
+  ]);
+  try{this._ws.send(mqttPacketBytes(0x82,body))}catch(e){}
+};
+RelayPeer.prototype._publish=function(topic,text,retain){
+  if(!this._ws||this._ws.readyState!==1)return false;
+  var body=mqttJoinBytes([mqttStrBytes(topic),new TextEncoder().encode(text)]);
+  try{this._ws.send(mqttPacketBytes(retain?0x31:0x30,body));return true}
+  catch(e){return false}
+};
+RelayPeer.prototype._subscribeTopic=function(topic,fn){
+  var entry={topic:topic,fn:fn};
+  this._subs.push(entry);
+  this._sendSubscribe(topic);
+  var self=this;
+  return function(){
+    var i=self._subs.indexOf(entry);
+    if(i>=0)self._subs.splice(i,1);
+  };
+};
+RelayPeer.prototype._onPublish=function(topic,text){
+  if(topic===this._inbox(this.id)){
+    var env=null;
+    try{env=JSON.parse(text)}catch(e){}
+    if(env&&env.f&&env.c)this._handleEnvelope(env);
+    return;
+  }
+  for(var i=0;i<this._subs.length;i++){
+    var sub=this._subs[i];
+    if(sub.topic===topic||
+       (sub.topic.slice(-2)==="/#"&&topic.indexOf(sub.topic.slice(0,-1))===0)){
+      try{sub.fn(topic,text)}catch(e){}
+    }
+  }
+};
+RelayPeer.prototype._newConn=function(remoteId,cid,metadata){
+  var self=this;
+  var conn={
+    peer:remoteId,metadata:metadata||null,open:false,
+    _handlers:{},_closed:false,_lastSeen:Date.now(),_resendTimer:null,
+    on:function(ev,fn){(this._handlers[ev]=this._handlers[ev]||[]).push(fn)},
+    _emit:function(ev,arg){
+      var list=this._handlers[ev]||[];
+      for(var i=0;i<list.length;i++){try{list[i](arg)}catch(e){}}
+    },
+    send:function(data){
+      if(this._closed)return;
+      self._publish(self._inbox(remoteId),
+        JSON.stringify({f:self.id,c:cid,k:"data",d:data}),false);
+    },
+    close:function(){
+      if(this._closed)return;
+      this._closed=true;
+      if(this._resendTimer){clearInterval(this._resendTimer);this._resendTimer=null}
+      self._publish(self._inbox(remoteId),
+        JSON.stringify({f:self.id,c:cid,k:"close"}),false);
+      delete self._conns[cid];
+      this._emit("close");
+    }
+  };
+  this._conns[cid]=conn;
+  return conn;
+};
+RelayPeer.prototype.connect=function(remoteId,opts){
+  var self=this;
+  var cid=Math.random().toString(36).slice(2,10);
+  var conn=this._newConn(remoteId,cid,opts&&opts.metadata);
+  function sendOpen(){
+    self._publish(self._inbox(remoteId),JSON.stringify(
+      {f:self.id,c:cid,k:"open",m:(opts&&opts.metadata)||null}),false);
+  }
+  sendOpen();
+  var tries=0;
+  conn._resendTimer=setInterval(function(){
+    if(conn.open||conn._closed){clearInterval(conn._resendTimer);conn._resendTimer=null;return}
+    if(++tries>4){
+      clearInterval(conn._resendTimer);conn._resendTimer=null;
+      if(!conn.open&&!conn._closed)conn._emit("error",new Error("relay-no-ack"));
+      return;
+    }
+    sendOpen();
+  },2200);
+  return conn;
+};
+RelayPeer.prototype._handleEnvelope=function(env){
+  var conn=this._conns[env.c];
+  if(env.k==="open"){
+    if(conn){ /* 재전송된 접속 요청: 확인만 다시 보내요 */
+      this._publish(this._inbox(env.f),
+        JSON.stringify({f:this.id,c:env.c,k:"ack"}),false);
+      return;
+    }
+    if(!this._handlers.connection||this._handlers.connection.length===0){
+      this._publish(this._inbox(env.f),
+        JSON.stringify({f:this.id,c:env.c,k:"close"}),false);
+      return;
+    }
+    conn=this._newConn(env.f,env.c,env.m);
+    conn.open=true;
+    this._publish(this._inbox(env.f),
+      JSON.stringify({f:this.id,c:env.c,k:"ack"}),false);
+    this._emit("connection",conn);
+    setTimeout(function(){if(!conn._closed)conn._emit("open")},0);
+    return;
+  }
+  if(!conn||conn._closed)return;
+  conn._lastSeen=Date.now();
+  if(env.k==="ack"){
+    if(!conn.open){
+      conn.open=true;
+      if(conn._resendTimer){clearInterval(conn._resendTimer);conn._resendTimer=null}
+      conn._emit("open");
+    }
+  }else if(env.k==="data"){
+    conn._emit("data",env.d);
+  }else if(env.k==="close"){
+    conn._closed=true;
+    if(conn._resendTimer){clearInterval(conn._resendTimer);conn._resendTimer=null}
+    delete this._conns[env.c];
+    conn._emit("close");
+  }
+  /* ping은 _lastSeen 갱신만으로 충분해요 */
+};
+RelayPeer.prototype._startPing=function(){
+  if(this._pingTimer)return;
+  var self=this;
+  this._pingTimer=setInterval(function(){
+    if(self.destroyed)return;
+    if(self._ws&&self._ws.readyState===1){
+      try{self._ws.send(new Uint8Array([0xc0,0]))}catch(e){}
+    }
+    var now=Date.now();
+    Object.keys(self._conns).forEach(function(cid){
+      var conn=self._conns[cid];
+      if(!conn.open||conn._closed)return;
+      self._publish(self._inbox(conn.peer),
+        JSON.stringify({f:self.id,c:cid,k:"ping"}),false);
+      if(now-conn._lastSeen>16000){
+        /* 상대 탭이 닫힌 것으로 보고 연결 종료로 처리해요 */
+        conn._closed=true;
+        delete self._conns[cid];
+        conn._emit("close");
+      }
+    });
+  },4000);
+};
+RelayPeer.prototype.publishLobby=function(info){
+  this._lobby=!!info;
+  this._publish("bbv1/lobby/"+this.id,info?JSON.stringify(info):"",true);
+};
+RelayPeer.prototype.scanLobbyRooms=function(cb){
+  var found={},done=false;
+  var unsub=this._subscribeTopic("bbv1/lobby/#",function(topic,text){
+    if(!text){delete found[topic];return}
+    try{
+      var room=JSON.parse(text);
+      if(room&&room.hostId&&room.ts&&Date.now()-room.ts<25000)found[topic]=room;
+    }catch(e){}
+  });
+  setTimeout(function(){
+    if(done)return;done=true;unsub();
+    var list=Object.keys(found).map(function(k){return found[k]});
+    list.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)});
+    cb(list);
+  },2600);
+};
+RelayPeer.prototype.destroy=function(){
+  if(this.destroyed)return;
+  this.destroyed=true;
+  if(this._pingTimer){clearInterval(this._pingTimer);this._pingTimer=null}
+  if(this._reconnectTimer){clearTimeout(this._reconnectTimer);this._reconnectTimer=null}
+  if(this._lobby)this.publishLobby(null);
+  var conns=this._conns;this._conns={};
+  Object.keys(conns).forEach(function(cid){
+    var conn=conns[cid];
+    conn._closed=true;
+    if(conn._resendTimer)clearInterval(conn._resendTimer);
+  });
+  if(this._ws){
+    try{this._ws.send(new Uint8Array([0xe0,0]))}catch(e){}
+    try{this._ws.close()}catch(e){}
+    this._ws=null;
+  }
+};
+
+/* ---- 연결 확보: 기본 서버 우선, 닿지 못하면 우회 연결 ---- */
+function startPeer(kind,brokerIdx,timeoutMs){
+  return new Promise(function(resolve,reject){
     destroyPeer();
-    var p=new Peer(undefined,iceConfig());
-    peer=p;
+    var p;
+    try{
+      p=(kind==="relay")?new RelayPeer(brokerIdx):new Peer(undefined,iceConfig());
+    }catch(e){reject(e);return}
+    peer=p;peerTransport=kind;peerOpen=false;
     var settled=false;
     var timer=setTimeout(function(){
       if(settled)return;settled=true;
       if(peer===p)destroyPeer();else{try{p.destroy()}catch(e){}}
       reject(new Error("timeout"));
-    },6000);
+    },timeoutMs);
+    p._failAttempt=function(){
+      if(settled)return;settled=true;clearTimeout(timer);
+      reject(new Error("cancelled"));
+    };
     p.on("open",function(){
       /* 재연결로 다시 열릴 때도 peerOpen을 되살려요 */
       if(peer===p)peerOpen=true;
@@ -1685,6 +2035,62 @@ function ensureGuestPeer(){
       if(!p.destroyed){try{p.reconnect()}catch(e){}}
     });
   });
+}
+function createPeerFor(want,brokerIdx){
+  if(want==="relay")return startPeer("relay",brokerIdx,16000);
+  if(want==="cloud")return startPeer("cloud",null,7000);
+  /* 방 만들기·로비: 기본 연결 서버를 먼저 쓰고, 닿지 않으면
+     우회 연결로 방을 열어요. 예전에는 기본 서버가 막히면
+     "연결 서버에 닿지 못해 방을 열지 못했어요"에서 끝났어요. */
+  if(!peerAvailable())return startPeer("relay",null,16000);
+  return startPeer("cloud",null,4500).catch(function(err){
+    if(err&&err.message==="cancelled")throw err;
+    return startPeer("relay",null,16000);
+  });
+}
+function peerMatchesWant(want,brokerIdx){
+  if(!peer)return false;
+  if(!want)return true;
+  if(peerTransport!==want)return false;
+  if(want==="relay"&&brokerIdx!==null&&brokerIdx!==undefined&&
+     peer.brokerIdx!==null&&peer.brokerIdx!==brokerIdx)return false;
+  return true;
+}
+function ensurePeerNow(want,brokerIdx){
+  if(peer&&peer.destroyed){peer=null;peerOpen=false;peerTransport=null}
+  if(peer&&peerOpen&&peerMatchesWant(want,brokerIdx))return Promise.resolve(peer);
+  if(peer&&peerMatchesWant(want,brokerIdx)){
+    /* 붙는 중이거나 재연결 중이면 열릴 때까지 기다려요.
+       (기본 서버 실패 후 우회 연결로 갈아타는 중이어도 그대로 기다려요) */
+    return new Promise(function(resolve,reject){
+      var deadline=Date.now()+14000,nullSince=0;
+      var iv=setInterval(function(){
+        if(peer&&peerOpen&&peerMatchesWant(want,brokerIdx)){
+          clearInterval(iv);resolve(peer);return;
+        }
+        if(!peer){
+          if(!nullSince)nullSince=Date.now();
+          if(Date.now()-nullSince>700){clearInterval(iv);reject(new Error("gone"));return}
+        }else nullSince=0;
+        if(Date.now()>deadline){clearInterval(iv);reject(new Error("timeout"))}
+      },120);
+    }).catch(function(){
+      return createPeerFor(want,brokerIdx);
+    });
+  }
+  return createPeerFor(want,brokerIdx);
+}
+function ensureGuestPeer(want,brokerIdx){
+  if(ensureInFlight){
+    return ensureInFlight.then(
+      function(){return ensureGuestPeer(want,brokerIdx)},
+      function(){return ensureGuestPeer(want,brokerIdx)});
+  }
+  var p=ensurePeerNow(want,brokerIdx);
+  ensureInFlight=p;
+  var clear=function(){if(ensureInFlight===p)ensureInFlight=null};
+  p.then(clear,clear);
+  return p;
 }
 function probeSlot(i){
   return new Promise(function(resolve){
@@ -1733,23 +2139,25 @@ function loadPeerFallback(cb){
 function scanLobby(manual){
   if(scanning||claiming||joining||mode!=="idle")return;
   if(inviteState==="pending"||inviteState==="joining")return;
-  if(!peerAvailable()){
-    renderRooms(null,"온라인 연결 모듈을 불러오는 중이에요…");
-    loadPeerFallback(function(ok){
-      if(ok)scanLobby(manual);
-      else{
-        renderRooms(null,"온라인 연결 모듈을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
-        setStatus("온라인 연결 불가","");
-      }
-    });
-    return;
-  }
+  if(!peerAvailable())loadPeerFallback(function(){}); /* 없어도 우회 연결로 진행해요 */
   scanning=true;
   var gen=++scanGen;
   if(manual||roomsFound.length===0)renderRooms(null,"열린 방을 찾는 중이에요…");
   setStatus("로비 불러오는 중…","wait");
   ensureGuestPeer().then(function(){
     if(gen!==scanGen)return; /* 방 만들기 등으로 스캔이 취소됨 */
+    if(peerTransport==="relay"&&peer&&peer.scanLobbyRooms){
+      peer.scanLobbyRooms(function(found){
+        if(gen!==scanGen)return;
+        roomsFound=found;
+        scanning=false;
+        if(mode==="idle"){
+          renderRooms(found);
+          setStatus(found.length?("열린 방 "+found.length+"개 · 입장할 방을 선택하세요"):"로비 연결됨 · 열린 방이 없어요","on");
+        }
+      });
+      return;
+    }
     var slots=[];for(var i=1;i<=SLOT_COUNT;i++)slots.push(i);
     var found=[],idx=0;
     function worker(){
@@ -1784,9 +2192,11 @@ function renderRooms(list,msg){
   if(mode==="host"&&hostInfo){
     box.appendChild(roomCard(hostInfo,true));
     var p=document.createElement("p");p.className="note";
-    p.textContent=lobbyListed
-      ?"초대 링크를 열면 친구가 이 방으로 바로 입장해요. 로비 목록에서도 이 방을 선택해 입장할 수 있어요."
-      :"초대 링크를 열면 친구가 이 방으로 바로 입장해요. (로비 목록 등록은 아직 안 됐지만 초대 링크는 그대로 동작해요)";
+    p.textContent=peerTransport==="relay"
+      ?"연결 서버가 막혀 우회 연결로 방을 열었어요. 초대 링크를 열면 친구가 이 방으로 바로 입장해요."
+      :(lobbyListed
+        ?"초대 링크를 열면 친구가 이 방으로 바로 입장해요. 로비 목록에서도 이 방을 선택해 입장할 수 있어요."
+        :"초대 링크를 열면 친구가 이 방으로 바로 입장해요. (로비 목록 등록은 아직 안 됐지만 초대 링크는 그대로 동작해요)");
     box.appendChild(p);
     return;
   }
@@ -1829,7 +2239,7 @@ function currentRoomInfo(){
   return{
     t:"room",slot:mySlot,hostId:(peer&&peer.id)||null,title:roomTitleVal(),host:myNick(),
     target:parseInt($("targetSel").value,10)||15,speed:gameSpeed,
-    status:guestConn?(G.phase==="prestart"?"full":"playing"):"waiting",createdAt:createdAt
+    status:guestConn?(G.phase==="prestart"?"full":"playing"):"waiting",createdAt:createdAt,ts:Date.now()
   };
 }
 function tryClaimSlot(order,pos,deadline,netFails){
@@ -1893,6 +2303,21 @@ function slotOrder(first){
 /* 로비 목록 등록은 방을 연 뒤 뒤에서 조용히 시도해요. 실패해도
    초대 링크 입장은 그대로 되므로 방 만들기를 막지 않아요. */
 function claimLobbySlot(){
+  if(peerTransport==="relay"&&peer&&peer.publishLobby){
+    /* 우회 연결 방은 중계 로비에 올려 둬요. 초대 링크 입장이 기본이에요. */
+    lobbyListed=true;
+    var publish=function(){
+      if(mode==="host"&&peer&&peer.publishLobby){
+        hostInfo=currentRoomInfo();
+        peer.publishLobby(hostInfo);
+      }
+    };
+    publish();
+    if(lobbyTimer)clearInterval(lobbyTimer);
+    lobbyTimer=setInterval(publish,2000);
+    renderRooms(null);
+    return;
+  }
   if(mode!=="host"||slotClaiming||slotPeer)return;
   slotClaiming=true;
   tryClaimSlot(slotOrder(0),0,Date.now()+25000,0).then(function(){
@@ -1931,14 +2356,7 @@ $("hostBtn").addEventListener("click",function(){
     return;
   }
   if(mode!=="idle"){toast("지금 경기/방에서 먼저 나가 주세요");return}
-  if(!peerAvailable()){
-    btn.disabled=true;btn.textContent="연결 모듈 불러오는 중…";
-    loadPeerFallback(function(ok){
-      btn.disabled=false;btn.textContent="방 만들기";
-      if(ok)btn.click();else toast("온라인 연결 모듈을 불러오지 못했어요");
-    });
-    return;
-  }
+  if(!peerAvailable())loadPeerFallback(function(){}); /* 없어도 우회 연결로 방을 열어요 */
   /* 방 주소는 내 본 연결의 아이디예요. 로비를 불러올 때 이미 연결돼
      있으면 그 연결을 그대로 써서 방이 바로 열리고, 초대 링크에 이
      주소가 들어가 친구가 링크만으로 바로 입장해요. */
@@ -1953,10 +2371,7 @@ $("hostBtn").addEventListener("click",function(){
   progress();
   var iv=setInterval(progress,500);
   function done(){clearInterval(iv)}
-  ensureGuestPeer().catch(function(){
-    if(gen!==claimGen)throw new Error("cancelled");
-    return ensureGuestPeer(); /* 죽은 연결을 버리고 한 번만 새로 시도 */
-  }).then(function(){
+  ensureGuestPeer().then(function(){
     done();
     if(gen!==claimGen)return; /* 취소됨 */
     claiming=false;
@@ -1977,7 +2392,7 @@ $("hostBtn").addEventListener("click",function(){
     $("inviteBox").classList.remove("hidden");
     $("nick").disabled=true;$("roomTitle").disabled=true;$("targetSel").disabled=true;
     btn.disabled=true;btn.textContent="방이 열려 있어요";
-    setStatus("방 열림 · 친구가 들어오면 코트 한가운데 게임시작 버튼이 켜져요","wait");
+    setStatus(peerTransport==="relay"?"방 열림(우회 연결) · 친구가 들어오면 코트 한가운데 게임시작 버튼이 켜져요":"방 열림 · 친구가 들어오면 코트 한가운데 게임시작 버튼이 켜져요","wait");
     renderRooms(null);updateScoreboard();
     blurGameFocus();
     toast("방이 열렸어요. 아래 초대 링크를 복사해 친구에게 보내세요");
@@ -1988,7 +2403,7 @@ $("hostBtn").addEventListener("click",function(){
     claiming=false;
     btn.disabled=false;btn.textContent="방 만들기";
     toast("연결 서버에 닿지 못해 방을 열지 못했어요");
-    setStatus("방 열기 실패 · 광고 차단·VPN 확인 후 다시 눌러 주세요","");
+    setStatus("방 열기 실패 · 인터넷 연결을 확인하고 다시 눌러 주세요","");
     scanLobby(true);
   });
 });
@@ -2183,7 +2598,8 @@ function joinById(hostId,title,attempt){
     if(msg)toast(msg);
     scanLobby(true);
   }
-  ensureGuestPeer().then(function(){
+  var relayIdx=relayBrokerOf(hostId);
+  ensureGuestPeer(relayIdx!==null?"relay":"cloud",relayIdx).then(function(){
     if(mode!=="idle"){joining=false;return}
     var conn=peer.connect(hostId,{reliable:true,metadata:{kind:"join"}});
     var joined=false,finished=false,joinTimer=null;
