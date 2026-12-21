@@ -363,7 +363,7 @@
     </main>
 
     <aside class="card" aria-label="로비">
-      <h2>로비<span class="verbadge" id="versionBadge">연결 v24 · 게스트 렉 개선</span></h2>
+      <h2>로비<span class="verbadge" id="versionBadge">연결 v25 · 지연 보상</span></h2>
       <p class="sub">혼자 AI와 대전하거나, 방을 만들어 친구와 대전하세요. 방을 만들면 <b>내 방으로 바로 입장되는 초대 링크</b>가 생기고, 친구는 링크만 열면 돼요. 온라인 대전에서는 각자 자기 PC에서 <b>방향키 + 스페이스바(세게치기)</b>로 조작해요.</p>
 
       <button class="btn yellow wide" id="soloBtn" type="button">혼자 하기 · AI와 대전</button>
@@ -454,7 +454,7 @@ var STATE_SEND_MS=38,STATE_EVENT_MIN_MS=20;
 var NET_RENDER_BASE_MS=105,NET_EXTRAPOLATE_TICKS=10;
 var gameSpeed=1; /* 게임 배속: 1, 1.2 또는 1.5. 온라인 대전에서는 양쪽 화면에 같이 적용돼요 */
 var SLOT_COUNT=20, SLOT_PREFIX="beongae-baegu-lobby-v1-slot-";
-var APP_VERSION="v24"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
+var APP_VERSION="v25"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
 
 function $(id){return document.getElementById(id)}
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
@@ -1524,6 +1524,7 @@ var netPrev=null,netCur=null,netCurAt=0;
 var netSnaps=[],netLastSeq=-1,netLastSnapAt=0,netLastSnapTick=0;
 var netClockTick=0,netClockAt=0,netJitterMs=0,netDelayMs=NET_RENDER_BASE_MS;
 var netRenderTick=null,netRenderAt=0; /* v24 재생 버퍼: 화면에 그리는 방장 틱 */
+var netRttMs=0,netRttLogAt=0; /* v25: 입력 ack 왕복시간 실측 */
 var predPlayer=null,predPrev=null,predTickAt=0,predStepMs=TICK_MS;
 var predEdge=false,predAim=null,guestPredTick=0;
 function cloneRenderPlayer(p){
@@ -1533,7 +1534,7 @@ function resetNetView(){
   netPrev=null;netCur=null;netCurAt=0;netSnaps=[];
   netLastSeq=-1;netLastSnapAt=0;netLastSnapTick=0;
   netClockTick=0;netClockAt=0;netJitterMs=0;netDelayMs=NET_RENDER_BASE_MS;
-  netRenderTick=null;netRenderAt=0;
+  netRenderTick=null;netRenderAt=0;netRttMs=0;netRttLogAt=0;
   predPlayer=null;predPrev=null;predTickAt=0;predStepMs=TICK_MS;
   predEdge=false;predAim=null;guestPredTick=0;
 }
@@ -1565,14 +1566,14 @@ function receiveNetState(state,seq,tick){
        뒤를, 지터가 크면 최대 3.5틱(140ms) 뒤를 그려요. 예전 고정
        95~185ms 지연 + 시계 추정은 중계 지연이 크면 화면이 실제보다
        한참 뒤처진 채 느리게 재생되거나 버퍼가 비어 멈췄어요. */
-    var targetDelay=clamp(56+netJitterMs*.7,56,140);
+    var targetDelay=clamp(28+netJitterMs*.5,28,84);
     netDelayMs+=(targetDelay-netDelayMs)*.15;
   }
   netClockTick=tick;netClockAt=now;
   if(state.phase!==prevPhase&&
      (state.phase==="prestart"||state.phase==="start"||state.phase==="ready")){
     /* 랠리가 새로 시작되면 지난 랠리의 재생 지연을 끌고 가지 않아요 */
-    netRenderTick=tick-netDelayMs/(TICK_MS/gameSpeed);netRenderAt=now;
+    netRenderTick=tick-effectiveDelayMs()/(TICK_MS/gameSpeed);netRenderAt=now;
   }
   netPrev=netCur;netCur=state;netCurAt=now;
   netLastSnapAt=now;netLastSnapTick=tick;
@@ -1610,10 +1611,15 @@ function estimatedHostTick(now){
    목표보다 깊으면 살짝 빠르게, 얕으면 살짝 느리게 재생해요. 패킷이
    몰려 오면 지연을 서서히 줄이고, 늦으면 멈추지 않고 느려져서
    멈춤→점프 대신 부드럽게 이어져요. */
+function effectiveDelayMs(){
+  /* 상태는 이미 편도 지연만큼 옛것이라, 버퍼 지연에서 편도 추정치의
+     85%를 빼서 공·상대를 현재 시점에 가깝게 외삽해 그려요. */
+  return clamp(netDelayMs-(netRttMs/2)*.85,-120,84);
+}
 function advanceRenderTick(now){
   if(!netSnaps.length)return netLastSnapTick;
   var latest=netSnaps[netSnaps.length-1].tick;
-  var target=netDelayMs/(TICK_MS/gameSpeed);
+  var target=effectiveDelayMs()/(TICK_MS/gameSpeed);
   if(netRenderTick===null||!isFinite(netRenderTick)){
     netRenderTick=latest-target;netRenderAt=now;return netRenderTick;
   }
@@ -2152,7 +2158,7 @@ RelayPeer.prototype._raceConnect=function(){
     setTimeout(function(){
       if(self.destroyed||race.done)return;
       self._connectOne(idx,race);
-    },pos*100);
+    },0);
   });
 };
 RelayPeer.prototype._connectOne=function(idx,race){
@@ -2368,7 +2374,7 @@ RelayPeer.prototype._newConn=function(remoteId,cid,metadata){
       if(this._closed)return false;
       /* 이미 큐가 쌓였으면 오래된 상태 패킷은 버려요. 뒤늦게 도착한
          옛 위치를 그리느라 입력·최신 상태까지 늦어지는 걸 막아요. */
-      if(Array.isArray(data)&&data[0]==="s"&&this.bufferedAmount()>1024)return false;
+      if(Array.isArray(data)&&data[0]==="s"&&this.bufferedAmount()>256)return false;
       return self._publish(self._inbox(remoteId),JSON.stringify([cid,data]),false);
     },
     close:function(){
@@ -3125,7 +3131,7 @@ function onHostConnection(conn){
   conn.on("data",function(data){
     if(Array.isArray(data)&&data[0]==="i"){
       data={t:"input",seq:data[1],x:data[2],y:data[3],p:!!data[4],
-        edgeSeq:data[5]||0,aimX:data[6],aimY:data[7]};
+        edgeSeq:data[5]||0,aimX:data[6],aimY:data[7],ts:data[8]};
     }
     if(!data||!data.t)return;
     if(data.t!=="input")netLog("host-data",{type:data.t,from:maskId(conn.peer)});
@@ -3147,6 +3153,7 @@ function onHostConnection(conn){
       if(typeof data.seq==="number"){
         if(data.seq<=lastGuestInputSeq)return;
         lastGuestInputSeq=data.seq;
+        if(typeof data.ts==="number")lastGuestInputTs=data.ts;
       }
       guestAcked=true; /* 입력이 오면 게스트 화면이 입장한 게 확실해요 */
       guestInput={x:clamp(data.x|0,-1,1),y:clamp(data.y|0,-1,1),p:!!data.p};
@@ -3419,7 +3426,7 @@ function joinById(hostId,title,attempt,altQueue){
         if(data[0]==="s"&&mode==="guest"&&hostConn===conn){
           var decoded=decodeStatePacket(data);
           if(decoded&&receiveNetState(decoded.state,decoded.seq,decoded.tick)){
-            resendInputIfNeeded(decoded.ack);
+            resendInputIfNeeded(decoded.ack,decoded.ackTs);
             updateScoreboard();
           }
         }else if(data[0]==="m"&&mode==="guest"&&hostConn===conn){
@@ -3503,7 +3510,7 @@ function joinById(hostId,title,attempt,altQueue){
 var PHASES=["waiting","prestart","start","ready","play","point","end"];
 var hostStateSeq=0,hostTickTotal=0,lastStateSentAt=0;
 var lastSentStateSig=null,lastSentBall=null;
-var lastGuestInputSeq=-1,lastGuestEdgeSeq=0;
+var lastGuestInputSeq=-1,lastGuestEdgeSeq=0,lastGuestInputTs=0;
 var guestInputSeq=0,lastInputMsg=null,lastInputSentAt=0,pendingEdge=null;
 function q10(v){return Math.round(v*10)}
 function compactPlayer(p){
@@ -3514,7 +3521,7 @@ function compactState(){
     G.scores[0],G.scores[1],G.server,G.timer,G.winner];
   a=a.concat(compactPlayer(G.players[0]),compactPlayer(G.players[1]));
   a.push(q10(G.ball.x),q10(G.ball.y),q10(G.ball.vx),q10(G.ball.vy),
-    G.ball.power?1:0,Math.round(G.ball.rot),lastGuestInputSeq);
+    G.ball.power?1:0,Math.round(G.ball.rot),lastGuestInputSeq,lastGuestInputTs);
   return a;
 }
 function decodePlayer(a,off){
@@ -3527,7 +3534,7 @@ function decodeStatePacket(a){
     power:!!a[27],rot:a[28]};
   ball.trail=ballTrail(ball);
   return{
-    seq:a[1],tick:a[2],ack:a[29],
+    seq:a[1],tick:a[2],ack:a[29],ackTs:a[30]||0,
     state:{
       phase:PHASES[a[3]]||"waiting",scores:[a[4],a[5]],target:G.target,
       server:a[6],timer:a[7],winner:a[8],names:G.names,speed:gameSpeed,
@@ -3570,7 +3577,7 @@ function maybeSendState(force){
     if(elapsed<STATE_EVENT_MIN_MS)return false;
     if(elapsed<sendMs&&!stateHasEvent())return false;
   }
-  if(connBufferedAmount(guestConn)>2048)return false;
+  if(connBufferedAmount(guestConn)>256)return false;
   var sent;
   try{sent=guestConn.send(compactState())}catch(e){return false}
   if(sent===false)return false; /* 중계 큐가 쌓여 버린 경우: 다음 틱에 최신 상태로 다시 */
@@ -3579,7 +3586,19 @@ function maybeSendState(force){
   lastSentBall={vx:G.ball.vx,vy:G.ball.vy,power:G.ball.power,tick:hostTickTotal};
   return true;
 }
-function resendInputIfNeeded(ack){
+function resendInputIfNeeded(ack,ackTs){
+  if(typeof ackTs==="number"&&ackTs>0){
+    var rtt=performance.now()-ackTs;
+    if(rtt>0&&rtt<3000){
+      netRttMs=netRttMs?netRttMs*.8+rtt*.2:rtt;
+      if(performance.now()-netRttLogAt>5000){
+        netRttLogAt=performance.now();
+        netLog("guest-rtt",{rttMs:Math.round(netRttMs),jitterMs:Math.round(netJitterMs),
+          bufferMs:Math.round(netDelayMs),effectiveMs:Math.round(effectiveDelayMs()),
+          broker:(peer&&peer.brokerIdx===undefined?null:(peer&&peer.brokerIdx))});
+      }
+    }
+  }
   if(typeof ack!=="number")return;
   if(pendingEdge&&ack>=pendingEdge.id)pendingEdge=null;
   if(!hostConn||!lastInputMsg||ack>=guestInputSeq)return;
@@ -3600,8 +3619,8 @@ function inputChanged(){
     pendingEdge={id:guestInputSeq+1,aim:aim||{x:inp.x,y:inp.y}};
     predEdge=true;predAim=pendingEdge.aim;
   }
-  var msg=["i",++guestInputSeq,inp.x,inp.y,inp.p?1:0,pendingEdge?pendingEdge.id:0];
-  if(pendingEdge)msg.push(pendingEdge.aim.x,pendingEdge.aim.y);
+  var msg=["i",++guestInputSeq,inp.x,inp.y,inp.p?1:0,pendingEdge?pendingEdge.id:0,
+    pendingEdge?pendingEdge.aim.x:0,pendingEdge?pendingEdge.aim.y:0,Math.round(performance.now())];
   lastInputMsg=msg;lastInputSentAt=performance.now();
   try{hostConn.send(msg)}catch(err){}
 }
@@ -3758,7 +3777,7 @@ function mainStep(){
     /* 입력 heartbeat를 480ms→80ms로: QoS0 중계에서 방향 전환 패킷이
        한 번 유실되면 방장이 옛 방향으로 계속 움직여 게스트 화면이
        크게 튀었어요. 80ms마다 현재 입력을 다시 보내 빨리 복구해요. */
-    if(heartbeat%2===0){lastSentInput="";inputChanged()}
+    if(heartbeat%4===0){lastSentInput="";inputChanged()}
   }else{ /* idle: 왼쪽 고릴라만 움직여 보며 조작을 익힐 수 있어요 */
     if(G.phase==="waiting")tick([myTickInput(),ZERO_INPUT]);
   }
