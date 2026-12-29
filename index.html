@@ -451,10 +451,10 @@ var TICK_MS=40; /* 원본 25fps */
    화면에 160~240ms 공백이 생겼어요. 압축 상태는 약 110바이트뿐이라
    경기 중에는 매 틱(25Hz) 보내고, 큐가 쌓이면 오래된 상태를 버려요. */
 var STATE_SEND_MS=38,STATE_EVENT_MIN_MS=20;
-var NET_RENDER_BASE_MS=105,NET_EXTRAPOLATE_TICKS=10;
+var NET_RENDER_BASE_MS=105,NET_EXTRAPOLATE_TICKS=4;
 var gameSpeed=1; /* 게임 배속: 1, 1.2 또는 1.5. 온라인 대전에서는 양쪽 화면에 같이 적용돼요 */
 var SLOT_COUNT=20, SLOT_PREFIX="beongae-baegu-lobby-v1-slot-";
-var APP_VERSION="v26"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
+var APP_VERSION="v27"; /* 연결 방식 버전: 화면 배지·초대 링크·로그에 표시해 옛 캐시 화면과 구분해요 */
 
 function $(id){return document.getElementById(id)}
 function clamp(v,a,b){return v<a?a:(v>b?b:v)}
@@ -1567,8 +1567,8 @@ function receiveNetState(state,seq,tick){
        95~185ms 지연 + 시계 추정은 중계 지연이 크면 화면이 실제보다
        한참 뒤처진 채 느리게 재생되거나 버퍼가 비어 멈췄어요. */
     var targetDelay=(typeof hostConnKind!=="undefined"&&hostConnKind==="webrtc")
-      ?clamp(12+netJitterMs*.5,12,48)
-      :clamp(28+netJitterMs*.5,28,84);
+      ?clamp(34+netJitterMs*.6,34,96)
+      :clamp(78+netJitterMs*.7,78,210);
     netDelayMs+=(targetDelay-netDelayMs)*.15;
   }
   netClockTick=tick;netClockAt=now;
@@ -1614,9 +1614,14 @@ function estimatedHostTick(now){
    몰려 오면 지연을 서서히 줄이고, 늦으면 멈추지 않고 느려져서
    멈춤→점프 대신 부드럽게 이어져요. */
 function effectiveDelayMs(){
-  /* 상태는 이미 편도 지연만큼 옛것이라, 버퍼 지연에서 편도 추정치의
-     85%를 빼서 공·상대를 현재 시점에 가깝게 외삽해 그려요. */
-  return clamp(netDelayMs-(netRttMs/2)*.85,-120,84);
+  /* v27: 예전에는 버퍼 지연에서 편도 추정치(RTT/2)의 85%를 빼서
+     최신 스냅샷보다 앞선 시점을 외삽해 그렸어요. 중계 RTT가 크면
+     화면이 실제보다 앞서 달렸다가 다음 패킷에서 뒤로 튀는 고무줄
+     렉이 생겼어요. 이제는 최신 스냅샷 뒤의 보간 구간 안에서만
+     그려서, 조금 늦게 보여도 끊김·튐 없이 부드럽게 이어져요.
+     내 캐릭터는 로컬 예측이라 조작 반응은 그대로예요. */
+  var webrtc=(typeof hostConnKind!=="undefined"&&hostConnKind==="webrtc");
+  return webrtc?clamp(netDelayMs,30,110):clamp(netDelayMs,64,220);
 }
 function advanceRenderTick(now){
   if(!netSnaps.length)return netLastSnapTick;
@@ -1631,7 +1636,7 @@ function advanceRenderTick(now){
   if(depth>16){ /* 오래 멈췄다 몰려 온 경우: 영구 지연 방지 */
     netRenderTick=latest-target;return netRenderTick;
   }
-  var rate=clamp(1+(depth-target)*.07,.72,1.22);
+  var rate=clamp(1+(depth-target)*.05,.86,1.14);
   netRenderTick+=dtMs/(TICK_MS/gameSpeed)*rate;
   var cap=latest+NET_EXTRAPOLATE_TICKS;
   if(netRenderTick>cap)netRenderTick=cap;
@@ -2167,7 +2172,7 @@ RelayPeer.prototype._connect=function(){
 };
 RelayPeer.prototype._raceConnect=function(){
   var self=this;
-  var race={done:false,pending:RELAY_BROKERS.length,sockets:[]};
+  var race={done:false,pending:RELAY_BROKERS.length,sockets:[],candidates:[],finishTimer:null};
   this._raceSockets=race.sockets;
   netLog("relay-race-start",{brokers:RELAY_BROKERS.length});
   /* 실측으로 접속이 확인된 EMQX(2·4번)부터 출발시키고 나머지를 뒤에 둬요.
@@ -2179,6 +2184,38 @@ RelayPeer.prototype._raceConnect=function(){
       self._connectOne(idx,race);
     },0);
   });
+};
+/* v27: 예전에는 CONNACK이 가장 먼저 온 중계 서버를 골랐어요. 접속
+   속도와 실제 왕복 지연(RTT)은 달라서, 붙기는 빨랐지만 멀리 있는
+   서버가 뽑히면 경기 내내 게스트만 렉이 심했어요. 이제 CONNACK이
+   온 후보들에게 MQTT PING을 보내 RTT를 실측하고, 900ms 안에 응답한
+   후보 중 가장 빠른 곳으로 방을 열어요. */
+RelayPeer.prototype._finishRace=function(race){
+  if(race.done)return;
+  var cands=race.candidates.filter(function(c){return c.ws.readyState===1});
+  if(!cands.length)return;
+  race.done=true;
+  if(race.finishTimer){clearTimeout(race.finishTimer);race.finishTimer=null}
+  cands.sort(function(a,b){
+    var ra=(typeof a.rtt==="number")?a.rtt:1e9,rb=(typeof b.rtt==="number")?b.rtt:1e9;
+    return ra!==rb?ra-rb:a.connackAt-b.connackAt;
+  });
+  var win=cands[0],self=this;
+  race.sockets.forEach(function(other){if(other!==win.ws){try{other.close()}catch(e){}}});
+  this._raceSockets=null;
+  this.id=win.candidateId;this._ws=win.ws;
+  this.disconnected=false;this._openedOnce=true;
+  this.brokerIdx=win.idx;this._tryIdx=win.idx;this._wantBroker=win.idx;this._tries=0;
+  netLog("relay-open",{broker:win.idx,id:maskId(this.id),race:true,
+    rttMs:(typeof win.rtt==="number"?Math.round(win.rtt):null),
+    candidates:cands.map(function(c){return c.idx+":"+(typeof c.rtt==="number"?Math.round(c.rtt):"-")}).join(",")});
+  this._sendSubscribe(this._inbox(this.id));
+  for(var i=0;i<this._subs.length;i++)this._sendSubscribe(this._subs[i].topic);
+  if(this._lobby&&typeof mode!=="undefined"&&mode==="host"){
+    try{this.publishLobby(currentRoomInfo())}catch(e){}
+  }
+  this._startPing();
+  this._emit("open",this.id);
 };
 RelayPeer.prototype._connectOne=function(idx,race){
   var self=this;
@@ -2231,13 +2268,14 @@ RelayPeer.prototype._connectOne=function(idx,race){
         if(race&&race.done){try{ws.close()}catch(e){}continue}
         connacked=true;clearTimeout(timer);
         if(race){
-          race.done=true;
-          /* 진 소켓들은 바로 닫아요. 유언이 나가도 후보 주소의 로비
-             항목만 지워질 뿐, 확정된 방 주소와는 달라요. */
-          race.sockets.forEach(function(other){
-            if(other!==ws){try{other.close()}catch(e){}}
-          });
-          self._raceSockets=null;
+          var cand={idx:idx,ws:ws,candidateId:candidateId,connackAt:performance.now(),rtt:null};
+          race.candidates.push(cand);
+          ws._raceCand=cand;
+          try{ws.send(new Uint8Array([0xc0,0]))}catch(e){}
+          if(!race.finishTimer){
+            race.finishTimer=setTimeout(function(){self._finishRace(race)},900);
+          }
+          continue;
         }
         self.id=candidateId;self._ws=ws;
         self.disconnected=false;self._openedOnce=true;
@@ -2250,6 +2288,12 @@ RelayPeer.prototype._connectOne=function(idx,race){
         }
         self._startPing();
         self._emit("open",self.id);
+      }else if(type===0xd0){ /* PINGRESP */
+        if(race&&ws._raceCand&&typeof ws._raceCand.rtt!=="number"){
+          ws._raceCand.rtt=performance.now()-ws._raceCand.connackAt;
+          var waiting=race.candidates.some(function(c){return typeof c.rtt!=="number"});
+          if(!waiting&&race.candidates.length>=2)self._finishRace(race);
+        }
       }else if(type===0x30){ /* PUBLISH */
         if(payload.length<2)continue;
         var tlen=(payload[0]<<8)|payload[1];
@@ -3363,7 +3407,9 @@ function scheduleDirectRetry(ms){
 }
 function startDirectUpgrade(){
   if(mode!=="guest"||hostConnKind==="webrtc"||directUpgrading||!directTargetId)return;
-  if(directTries>=4){netLog("direct-upgrade-gave-up",{tries:directTries});return}
+  /* v27: 예전에는 직접 연결 시도를 4번 실패하면 포기해서, 처음 몇 번
+     NAT 협상이 막히면 경기 내내 느린 중계로만 플레이했어요. 이제는
+     경기 중 계속 재시도해요(간격은 최대 30초까지 늘려요). */
   directUpgrading=true;directTries++;
   netLog("direct-upgrade-start",{try:directTries,to:maskId(directTargetId)});
   var p;
@@ -3382,7 +3428,7 @@ function startDirectUpgrade(){
     if(directPeer===p)directPeer=null;
     directConn=null;
     try{p.destroy()}catch(e){}
-    if(mode==="guest"&&hostConnKind!=="webrtc"&&directTries<4)scheduleDirectRetry(6000*directTries);
+    if(mode==="guest"&&hostConnKind!=="webrtc")scheduleDirectRetry(Math.min(30000,6000*directTries));
   }
   directTimer=setTimeout(function(){fail("timeout-12s")},12000);
   p.on("error",function(err){
@@ -4020,7 +4066,7 @@ function mainStep(){
     /* 입력 heartbeat를 480ms→80ms로: QoS0 중계에서 방향 전환 패킷이
        한 번 유실되면 방장이 옛 방향으로 계속 움직여 게스트 화면이
        크게 튀었어요. 80ms마다 현재 입력을 다시 보내 빨리 복구해요. */
-    if(heartbeat%4===0){lastSentInput="";inputChanged()}
+    if(heartbeat%2===0){lastSentInput="";inputChanged()}
   }else{ /* idle: 왼쪽 고릴라만 움직여 보며 조작을 익힐 수 있어요 */
     if(G.phase==="waiting")tick([myTickInput(),ZERO_INPUT]);
   }
